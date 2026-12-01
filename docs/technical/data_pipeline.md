@@ -2,7 +2,7 @@
 
 **Code:** `src/drone_rf/{sources,annotations,manifest,archive,synthetic}.py`
 **Tests:** `tests/test_annotation.py`, `tests/test_manifest.py`, `tests/test_archive.py`
-**Owner:** workstream A (unassigned)
+**Owner:** whole team (joint ownership)
 
 ## Purpose
 

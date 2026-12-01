@@ -7,7 +7,7 @@ We keep **three kinds of documentation**, because we have three different reader
 
 | Track | Reader | Question it answers | Lives in |
 |---|---|---|---|
-| 1. Technical | A teammate changing or running the code | "How does this work and how do I run it?" | `docs/technical/`, plus the audit/protocol/results docs |
+| 1. Technical | A teammate changing or running the code | "How does this work and how do I run it?" | `docs/technical/`, plus the audit/protocol/results/experiments docs and the Colab notebook's markdown cells |
 | 2. Conceptual Q&A | A teammate preparing to explain the project, or facing the professor's questions | "What is this, and why did we do it that way?" | `docs/qa/` |
 | 3. Presentation notes | Whoever builds and delivers the slides | "What do I show and say?" | `docs/presentation/` |
 
@@ -42,7 +42,7 @@ randomly?"; presentation = one slide with a leakage diagram and three sentences 
 ```markdown
 # <Module or stage name>
 
-**Code:** `src/drone_rf/<file>.py`   **Tests:** `tests/<file>.py`   **Owner:** <name>
+**Code:** `src/drone_rf/<file>.py`   **Tests:** `tests/<file>.py`   **Owner:** whole team (joint ownership)
 
 ## Purpose
 Two or three sentences: what problem this solves in the pipeline.
@@ -82,6 +82,15 @@ What each test proves, in one line each.
 - Results documents (`DATASET_AUDIT.md`, `RESULTS.md`, `EXPERIMENTS.md`) are generated from or
   checked against machine-readable outputs. Each table names its source file, the git commit, and
   the split hash.
+- **The tuning log in `EXPERIMENTS.md` is written by code.** `python -m drone_rf.cli tune` appends one
+  row per run (also crashed and interrupted runs) below the marker line, plus the same row in
+  `artifacts/results/tuning_log.csv`. Never type or edit those rows by hand. Write your
+  interpretation in RESULTS.md, citing the run names.
+- **The Colab notebook (`notebooks/train_on_colab.ipynb`) is documentation too.** Its markdown cells
+  explain each step; keep them true when the CLI changes. Commit it with outputs cleared, and run
+  `pytest tests/test_notebook.py` after editing it: the test checks that every CLI command and option
+  the notebook calls still exists. Runs made on Colab are compared only with other Colab runs, and
+  the row's *Device* column says where a run was made.
 
 ---
 
@@ -133,7 +142,10 @@ is and how we turn boxes into an image label · why noise copies are not indepen
 · gradients and AdamW · overfitting and early stopping · training from scratch vs. pretrained ·
 ResNet18 and skip connections · freezing vs. fine-tuning · why ImageNet weights might or might not
 help on spectrograms · accuracy vs. precision/recall/F1 · confusion matrix · why a baseline matters ·
-the chamber-vs-building confound · what our results do not prove · how we used AI assistance.
+the chamber-vs-building confound · data augmentation for spectrograms and why some transforms are
+forbidden · which hyperparameters we tuned and why on validation data · error analysis by SNR level ·
+why runs on different hardware are not compared · what our results do not prove · how we used AI
+assistance.
 
 ---
 
@@ -148,7 +160,7 @@ copies from here, so the deck and the repo never disagree.
 ```markdown
 ## Slide <n>: <Title that states the point, not the topic>
 
-**Speaker:** <name>   **Time:** <seconds>
+**Speaker:** <name>   **Time:** <seconds>   (ownership is joint; the speaker is whoever presents it)
 
 **The one thing the audience should remember:**
 A single sentence.
@@ -208,6 +220,10 @@ Three to six sentences in spoken language.
 - [ ] At least one Q&A entry added or updated for any new concept or decision
 - [ ] Presentation notes updated if a slide's content, figure or number is affected
 - [ ] PROJECT_PLAN.md status tables updated if a phase, fact label or open question changed
+- [ ] New runs logged: tuning rows come from `tune`; one-off runs are added to EXPERIMENTS.md §1 with
+      their source file
+- [ ] If the CLI changed: README commands, `PROJECT_PLAN.md` §5.3 and the Colab notebook still match
+      (`pytest tests/test_notebook.py`)
 - [ ] No unmeasured numbers; evidence labels correct
 - [ ] Author can explain every line of the change without the AI
 

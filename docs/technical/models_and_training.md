@@ -2,7 +2,7 @@
 
 **Code:** `src/drone_rf/{preprocessing,dataset,models,train,baselines}.py`, configs in `configs/`
 **Tests:** `tests/test_dataset.py`, `tests/test_models.py`, `tests/test_train_smoke.py`
-**Owner:** workstreams B and C (unassigned)
+**Owner:** whole team (joint ownership)
 
 ## Purpose
 
@@ -60,9 +60,32 @@ class. `brightness` is logistic regression on the mean pixel value. `energy` is 
 on 39 numbers: seven global intensity statistics plus 16-bin mean profiles along each image axis. All
 are fitted on the training split only.
 
-**Augmentations (`preprocessing.AugmentConfig`), off by default:** small brightness offset (gain),
-one blanked band per axis, small circular shift, and pixel-domain Gaussian noise. No rotations or
-flips. Pixel noise is not the same as the dataset's RF noise and is named accordingly.
+**Augmentations (`preprocessing.AugmentConfig`, `preprocessing.augment`), off by default.** Applied
+to training images only, after resizing, with the dataset's own seeded random generator. Options:
+
+| Option | What it does | Used in |
+|---|---|---|
+| `crop_x`, `crop_y` | Random crop with padding: moves the content by up to this many pixels along image x / y; the uncovered strip is filled with the image's mean, nothing wraps around (= torchvision `RandomCrop(size, padding=p)`) | T1, T4 |
+| `mask_x`, `mask_y`, `n_masks` | Blanks `n_masks` full-length bands of columns (x) or rows (y), each up to this many pixels wide, with the image's mean (time/frequency masking, as in SpecAugment). Bands are clipped to the image | T2, T3, T4 |
+| `shift` | Circular shift on both axes (content wraps to the other edge) | A2 only (older) |
+| `gain` | Brightness offset | A2 only (older) |
+| `pixel_noise` | Pixel-domain Gaussian noise (not the dataset's RF noise) | none |
+
+Because the README does not say which image axis is time, options are named after the image axis
+("x" = columns, "y" = rows) and the tuning set tries both. Flips, rotations and colour jitter are
+not implemented, and an unknown option name raises `TypeError`, so they cannot be switched on by a
+typo. Negative sizes raise `ValueError`. The label is never changed.
+
+**One place builds the datasets.** `train.build_datasets(cfg, train_df, val_df)` gives the
+augmentation to the training dataset and none to the validation dataset; `evaluate_checkpoint` and
+the baselines also build plain datasets. So validation images are identical in every epoch and every
+run.
+
+**Config inheritance (`base:`).** A config may start with `base: <other.yaml>` (path relative to the
+config file). The base is loaded first and the file's own settings overlay it, one level deep (a
+`train:` section replaces only the keys it names). All tuning configs use it, so each file shows only
+what it changes. A loop (A bases on B bases on A) raises `ValueError`. The run's `config.yaml` stores
+the full merged config, without the `base:` line.
 
 ## How to run it
 
@@ -81,6 +104,7 @@ python -m drone_rf.cli train --config configs/noise_robustness.yaml
 | `noise_robustness.yaml` | C1 | Scratch CNN trained on all SNR levels |
 | `noise_robustness_resnet18.yaml` | C1b | Pretrained ResNet18 trained on all SNR levels |
 | `smoke.yaml` | — | SYNTHETIC fixture run |
+| `tuning/t0_baseline.yaml` … `t8_batch_64.yaml` | T0–T8 | Tuning sets; see [tuning.md](tuning.md) and EXPERIMENTS.md |
 
 ## Design decisions
 
@@ -96,6 +120,10 @@ python -m drone_rf.cli train --config configs/noise_robustness.yaml
 | No class weighting by default | Weighted loss | Imbalance is moderate; available as `class_weights: true` if recall on background suffers |
 | Normalization stored in the model | Separate transform object | A checkpoint cannot be used with the wrong statistics |
 | `require_files: true` | Fail if any image is missing | Lets the same frozen split work with a partial image download |
+| Augmentations hand-written in `preprocessing.py` | torchvision `transforms.v2` (`RandomCrop`, `RandomErasing`) | Our crop is torchvision's `RandomCrop` with padding; `RandomErasing` erases rectangles, not full-length bands. Writing both by hand keeps them on our seeded generator, lets the tests check the exact offsets, and is short enough to explain line by line |
+| Crop with padding, not circular shift, for tuning | `shift` (torch.roll) | Wrap-around glues the end of a recording to its start, which no real recording does |
+| No gain (brightness) augmentation in the tuning sets | Include it | Brightness is the confound cue the baselines exploit; changing it would mix augmentation with the confound analysis |
+| `base:` inheritance for configs | Full copy of every config | Each tuning file then shows exactly the one setting it changes |
 
 ## Failure modes and how they are handled
 
@@ -110,6 +138,11 @@ python -m drone_rf.cli train --config configs/noise_robustness.yaml
 ## Tests
 
 - Tensor shape, dtype, range and finiteness; deterministic validation images.
+- Augmentations (`tests/test_augment.py`): shape, dtype and range kept for every option, even absurd
+  sizes; masks are whole bands no wider than configured; the crop moves content without wrap-around;
+  the input tensor and the label are unchanged; flips/colour jitter cannot be configured; the
+  validation dataset built for training has no augmentation and equals the plain images; every
+  tuning config loads and changes exactly one section; a `base:` loop is reported.
 - Labels follow the manifest column, not the file name.
 - Normalization statistics are unchanged when validation/test rows are removed.
 - Both models output `[batch, 2]`; gradients reach the first layer; freezing leaves exactly the head trainable and stops gradients to the backbone.

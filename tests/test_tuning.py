@@ -153,3 +153,19 @@ def test_config_diff_and_snr_bands():
     bands = snr_band_accuracy(per_snr)
     assert bands["low"] == pytest.approx(30 / 40)  # pooled over images, not averaged over levels
     assert bands["mid"] == 1.0 and bands["high"] is None
+
+
+def test_repository_experiments_log_accepts_rows(tmp_path):
+    """The committed docs/EXPERIMENTS.md has the marker and the exact header the runner writes."""
+    from drone_rf.tuning import append_row, make_row
+
+    original = Path(__file__).resolve().parents[1] / "docs" / "EXPERIMENTS.md"
+    text = original.read_text(encoding="utf-8")
+    header = "| " + " | ".join(TABLE_COLUMNS) + " |"
+    assert text.count(LOG_MARKER) == 1 and header in text.split(LOG_MARKER, 1)[1]
+    copy = tmp_path / "EXPERIMENTS.md"
+    copy.write_text(text, encoding="utf-8")
+    append_row(copy, None, make_row("augment", "t0_baseline", "crashed", "none", {}, "boom"))
+    new = copy.read_text(encoding="utf-8")
+    assert new.startswith(text) and new.count(header) == 1
+    assert len(_md_rows(copy)) == 1
