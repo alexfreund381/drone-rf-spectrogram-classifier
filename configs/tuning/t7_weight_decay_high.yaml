@@ -1,0 +1,8 @@
+# T7 = T0 with 100x stronger weight decay (0.01 instead of 0.0001).
+# Weight decay pulls every weight a little towards zero at each step (AdamW applies it directly to
+# the weights). Stronger decay = simpler model, less overfitting, but possibly less accuracy.
+# 0.01 is AdamW's PyTorch default, so this also answers "what if we had kept the default?".
+base: t0_baseline.yaml
+run_name: t7_weight_decay_high
+train:
+  weight_decay: 0.01

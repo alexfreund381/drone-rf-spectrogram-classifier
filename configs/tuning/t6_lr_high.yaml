@@ -1,0 +1,7 @@
+# T6 = T0 with a 3x HIGHER learning rate (0.003 instead of 0.001).
+# Bigger steps: faster progress, but the validation curve may jump around (C1 already dropped
+# from 0.870 to 0.638 macro-F1 between two epochs at 0.001, docs/RESULTS.md).
+base: t0_baseline.yaml
+run_name: t6_lr_high
+train:
+  lr: 0.003

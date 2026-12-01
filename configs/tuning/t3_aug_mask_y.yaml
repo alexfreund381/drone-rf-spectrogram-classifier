@@ -1,0 +1,7 @@
+# T3 = T0 + masking of up to two horizontal bands (rows), each at most 24 of 224 pixels high.
+# The other-axis counterpart of T2 (see the comment there).
+base: t0_baseline.yaml
+run_name: t3_aug_mask_y
+augment:
+  mask_y: 24
+  n_masks: 2

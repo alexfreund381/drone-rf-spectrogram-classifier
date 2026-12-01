@@ -129,6 +129,56 @@ def cmd_model_summary(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_tune(args: argparse.Namespace) -> int:
+    """Run one or more named tuning sets; every run becomes a row in the experiments log."""
+    from .tuning import load_sets, run_set
+
+    sets = load_sets(args.sets_file)
+    unknown = [name for name in args.set if name not in sets]
+    if unknown:
+        print(f"unknown set(s) {unknown}; available: {', '.join(sets)}")
+        return 2
+    failed = 0
+    for name in args.set:
+        print(f"== set '{name}': {sets[name].description}")
+        try:
+            rows = run_set(
+                sets[name],
+                args.log,
+                args.csv or None,
+                skip_existing=args.skip_existing,
+                output_dir=args.output_dir,
+                copy_to=args.copy_to,
+                dry_run=args.dry_run,
+            )
+        except KeyboardInterrupt:
+            print("stopped by the user; the interrupted run is logged")
+            return 130  # the usual exit code for Ctrl-C
+        failed += sum(r["Status"] != "finished" for r in rows)
+    if not args.dry_run:
+        print(f"log: {args.log}" + (f" and {args.csv}" if args.csv else ""))
+    return 1 if failed else 0
+
+
+def cmd_error_gallery(args: argparse.Namespace) -> int:
+    """Misclassified validation images of one run, grouped by SNR level and error kind."""
+    import yaml
+
+    from .error_gallery import load_predictions, write_error_gallery
+
+    run = Path(args.run)
+    image_dir = args.image_dir
+    if image_dir is None:  # default: the image folder the run was trained with
+        image_dir = yaml.safe_load((run / "config.yaml").read_text(encoding="utf-8"))["data"]["image_dir"]
+    pred = load_predictions(run, args.name)
+    out = Path(args.out) / f"{run.name}_{args.name}"
+    note = f"{args.note} run={run.name} predictions={args.name}".strip()
+    summary = write_error_gallery(pred, image_dir, out, run.name, args.max_per_kind, args.thumb_size, note)
+    print(json.dumps(summary, indent=2))
+    print(f"open {out / 'index.md'}")
+    return 0
+
+
 def register(sub: argparse._SubParsersAction) -> None:
     s = sub.add_parser("train", help="train one model from a YAML config")
     s.add_argument("--config", required=True)
@@ -180,3 +230,24 @@ def register(sub: argparse._SubParsersAction) -> None:
     s = sub.add_parser("model-summary", help="print layer shapes and parameter counts")
     s.add_argument("--size", type=int, default=224)
     s.set_defaults(func=cmd_model_summary)
+
+    s = sub.add_parser("tune", help="run a named set of configs in sequence and log each run in docs/EXPERIMENTS.md")
+    s.add_argument("--set", required=True, action="append", help="set name from the sets file; repeat for several")
+    s.add_argument("--sets-file", default="configs/tuning/sets.yaml")
+    s.add_argument("--log", default="docs/EXPERIMENTS.md", help="Markdown file whose table gets one row per run")
+    s.add_argument("--csv", default="artifacts/results/tuning_log.csv", help="CSV copy of the log ('' to skip)")
+    s.add_argument("--skip-existing", action="store_true", help="skip runs that already have a finished meta.json")
+    s.add_argument("--output-dir", help="override every config's output_dir (where run folders go)")
+    s.add_argument("--copy-to", help="copy each run folder and the logs here when it ends (e.g. Google Drive)")
+    s.add_argument("--dry-run", action="store_true", help="only list the runs and their changes; train nothing")
+    s.set_defaults(func=cmd_tune)
+
+    s = sub.add_parser("error-gallery", help="misclassified validation images of one run, grouped by SNR level")
+    s.add_argument("--run", required=True, help="run directory, e.g. runs/c1_scratch_cnn_all_snr")
+    s.add_argument("--name", default="val", help="which predictions_<name>.csv to read (validation only)")
+    s.add_argument("--image-dir", help="image folder (default: the one in the run's config.yaml)")
+    s.add_argument("--out", default="artifacts/figures/errors")
+    s.add_argument("--max-per-kind", type=int, default=8, help="images drawn per SNR level and error kind")
+    s.add_argument("--thumb-size", type=int, default=160, help="pixel size of the drawn images")
+    s.add_argument("--note", default="", help="text stamped on every figure, e.g. SYNTHETIC")
+    s.set_defaults(func=cmd_error_gallery)

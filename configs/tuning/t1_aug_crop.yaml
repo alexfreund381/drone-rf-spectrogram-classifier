@@ -1,0 +1,11 @@
+# T1 = T0 + small random crop (translation with padding) along both image axes.
+# Up to 8 pixels of 224 (3.6%) in each direction. Physical meaning: along the time axis the same
+# burst could have started a moment earlier or later; along the frequency axis a slightly different
+# channel. The exact pixel position of a burst should not decide the class.
+# Padding instead of wrap-around (the older `shift` option) so the end of a recording is never
+# glued onto its start. Equivalent to torchvision.transforms.RandomCrop(224, padding=8).
+base: t0_baseline.yaml
+run_name: t1_aug_crop
+augment:
+  crop_x: 8
+  crop_y: 8

@@ -1,0 +1,11 @@
+# T4 = T0 + all three augmentations of T1, T2 and T3 at the same strengths.
+# Tells us whether the effects add up or whether too much augmentation makes the task too hard
+# for six epochs.
+base: t0_baseline.yaml
+run_name: t4_aug_combined
+augment:
+  crop_x: 8
+  crop_y: 8
+  mask_x: 24
+  mask_y: 24
+  n_masks: 2

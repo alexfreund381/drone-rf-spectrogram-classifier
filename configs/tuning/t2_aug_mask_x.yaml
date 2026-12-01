@@ -1,0 +1,10 @@
+# T2 = T0 + masking of up to two vertical bands (columns), each at most 24 of 224 pixels wide.
+# One image axis is time and the other frequency; the README does not say which, so T2 masks along
+# image x and T3 along image y. Together they cover "time masking" and "frequency masking"
+# (SpecAugment, Park et al. 2019). The idea: the network must not depend on one narrow strip.
+# Risk we accept: a mask can hide part of a drone burst; bands are kept narrow for that reason.
+base: t0_baseline.yaml
+run_name: t2_aug_mask_x
+augment:
+  mask_x: 24
+  n_masks: 2

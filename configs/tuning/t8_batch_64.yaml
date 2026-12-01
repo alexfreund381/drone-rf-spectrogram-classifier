@@ -1,0 +1,7 @@
+# T8 = T0 with batch size 64 instead of 32, learning rate unchanged.
+# Each step averages the gradient over twice as many images (less noisy), but an epoch has half as
+# many steps. On a CPU one epoch takes about the same time either way.
+base: t0_baseline.yaml
+run_name: t8_batch_64
+train:
+  batch_size: 64

@@ -62,17 +62,56 @@ DEFAULTS: dict = {
 
 def merge_config(user: dict | None) -> dict:
     """Overlay a user config on DEFAULTS (one level deep)."""
-    cfg = {k: (dict(v) if isinstance(v, dict) else v) for k, v in DEFAULTS.items()}
-    for key, value in (user or {}).items():
-        if isinstance(value, dict) and isinstance(cfg.get(key), dict):
-            cfg[key].update(value)
+    return _overlay(DEFAULTS, user or {})
+
+
+def _overlay(base: dict, user: dict) -> dict:
+    """Overlay ``user`` on ``base`` one level deep (same rule as ``merge_config``)."""
+    out = {k: (dict(v) if isinstance(v, dict) else v) for k, v in base.items()}
+    for key, value in user.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key].update(value)
         else:
-            cfg[key] = value
-    return cfg
+            out[key] = value
+    return out
+
+
+def read_config_file(path: str | Path, _seen: tuple[Path, ...] = ()) -> dict:
+    """Read one YAML config, following an optional ``base:`` key.
+
+    ``base: ../noise_robustness.yaml`` means "start from that file, then apply the settings written
+    here". The path is relative to the file that names it. This keeps every tuning config down to
+    the one or two lines it changes, so the difference from the baseline can be read at a glance.
+    A config that (directly or indirectly) names itself as its base raises ``ValueError``.
+    """
+    path = Path(path).resolve()
+    if path in _seen:
+        raise ValueError(f"config inheritance loop: {' -> '.join(str(p) for p in (*_seen, path))}")
+    user = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    base_name = user.pop("base", None)
+    if base_name is None:
+        return user
+    base = read_config_file(path.parent / base_name, (*_seen, path))
+    return _overlay(base, user)
 
 
 def load_config(path: str | Path) -> dict:
-    return merge_config(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
+    """Config file (with its ``base:`` chain) on top of DEFAULTS."""
+    return merge_config(read_config_file(path))
+
+
+def build_datasets(cfg: dict, train_df, val_df) -> tuple[SpectrogramDataset, SpectrogramDataset]:
+    """Training and validation datasets for one run.
+
+    Augmentation is given to the TRAINING dataset only. The validation dataset never receives an
+    ``augment_cfg``, so validation images are identical in every epoch and in every run, and
+    comparisons between runs measure the change in the model, not a change in the exam.
+    """
+    dcfg = cfg["data"]
+    aug = AugmentConfig(**cfg["augment"]) if cfg["augment"] else None
+    train_ds = SpectrogramDataset(train_df, dcfg["image_dir"], dcfg["size"], aug, seed=cfg["seed"])
+    val_ds = SpectrogramDataset(val_df, dcfg["image_dir"], dcfg["size"])  # no augmentation, ever
+    return train_ds, val_ds
 
 
 def set_seed(seed: int) -> None:
@@ -154,9 +193,7 @@ def train_run(config: dict) -> Path:
     val_df = filter_rows(splits, "val", dcfg["eval_snr"], **common)
     if not len(train_df) or not len(val_df):
         raise RuntimeError("no training or validation images found; check image_dir and splits_csv")
-    aug = AugmentConfig(**cfg["augment"]) if cfg["augment"] else None
-    train_ds = SpectrogramDataset(train_df, dcfg["image_dir"], dcfg["size"], aug, seed=cfg["seed"])
-    val_ds = SpectrogramDataset(val_df, dcfg["image_dir"], dcfg["size"])
+    train_ds, val_ds = build_datasets(cfg, train_df, val_df)
     in_mean, in_std = train_ds.mean_std()  # training images only
 
     model = build_model(cfg["model"], in_mean, in_std).to(device)

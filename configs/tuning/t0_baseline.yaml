@@ -1,0 +1,16 @@
+# Tuning baseline T0: run C1's settings (scratch CNN, all SNR levels, no augmentation) on a SHORTER,
+# FIXED budget, so a whole tuning set fits into an evening on a laptop CPU.
+#
+# Why all SNR levels: on clean images (SNR 10-20 dB) every model, even a 39-number brightness
+# baseline, already scores about 1.0 on validation (docs/RESULTS.md, Table 1), so nothing can be
+# learned there by tuning. With all SNR levels C1 reached 0.962, which leaves room to see changes.
+#
+# Why 6 epochs and patience 0 (= no early stopping): every run in a set gets exactly the same
+# number of epochs, so differences come from the one setting that changed, not from one run
+# stopping earlier. The cosine schedule is re-scaled to 6 epochs automatically.
+# Every other tuning config starts from this file (base:) and changes ONE thing.
+base: ../noise_robustness.yaml
+run_name: t0_baseline
+train:
+  epochs: 6
+  patience: 0

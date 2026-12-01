@@ -1,0 +1,21 @@
+# Named sets of runs for `python -m drone_rf.cli tune --set <name>`.
+# Paths are relative to this file. Each set names a BASELINE; every run's row in
+# docs/EXPERIMENTS.md shows how its full config differs from that baseline, so a row can always be
+# traced back to the one setting that changed.
+# Validation split only: the runner trains with `train` and reads validation metrics. The test
+# split is never read.
+
+augment:
+  description: Spectrogram augmentations (crop, masking along each image axis, all combined)
+  baseline: t0_baseline.yaml
+  runs: [t0_baseline.yaml, t1_aug_crop.yaml, t2_aug_mask_x.yaml, t3_aug_mask_y.yaml, t4_aug_combined.yaml]
+
+hparams:
+  description: Learning rate (x1/3, x3), weight decay (x100) and batch size (x2) of the scratch CNN
+  baseline: t0_baseline.yaml
+  runs: [t0_baseline.yaml, t5_lr_low.yaml, t6_lr_high.yaml, t7_weight_decay_high.yaml, t8_batch_64.yaml]
+
+models:
+  description: Both required models trained on all SNR levels on the SAME machine (C1 and C1b)
+  baseline: ../noise_robustness.yaml
+  runs: [../noise_robustness.yaml, ../noise_robustness_resnet18.yaml]
