@@ -4,10 +4,14 @@ Intro to AI team project: classify grayscale radio-frequency spectrograms as **d
 **Wi-Fi/Bluetooth background only**, using (A) a CNN trained from scratch and (B) an
 ImageNet-pretrained ResNet18, and compare them across signal-to-noise ratios.
 
-> **Status (2026-11-10).** The pipeline is implemented and tested, the whole dataset's labels have
-> been audited, the train/validation/test split is frozen, and a 10,407-image sample is ready for
-> training. **No model has been trained on real data yet, so there are no results.** The professor
-> has approved the dataset and task.
+> **Status (2026-12-01).** Due **2026-12-15**, presented in class the same day; the whole team owns
+> every part. Run on real images so far (validation split only): the baselines (A0), the scratch CNN
+> and the pretrained ResNet18 trained on clean images (A1, B1), and the scratch CNN trained on all
+> SNR levels (C1, 0.962 validation accuracy). **Not run yet:** the ResNet18 on all SNR levels (C1b),
+> the augmentation and hyperparameter tuning sets, the error galleries, and the single final
+> test-set evaluation. The test split is untouched. Results: [docs/RESULTS.md](docs/RESULTS.md);
+> everything tried: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md). The professor has approved the
+> dataset and task.
 
 This project is about passive RF emissions, not radar. It makes no claim about detecting drones in
 the real world.
@@ -16,7 +20,10 @@ the real world.
 
 | Read | For |
 |---|---|
-| [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) | Status, architecture, testing strategy, experiments, team workstreams |
+| [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) | Status, assignment steps, architecture, testing strategy, experiments, next steps |
+| [docs/RESULTS.md](docs/RESULTS.md) | Measured validation results and what they do and do not show |
+| [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | Every run tried, what changed, and the automatic tuning log |
+| [notebooks/train_on_colab.ipynb](notebooks/train_on_colab.ipynb) | Run the training, tuning sets and error galleries on a Colab GPU |
 | [docs/DATASET_AUDIT.md](docs/DATASET_AUDIT.md) | Measured class counts and label-quality findings |
 | [docs/SPLIT_PROTOCOL.md](docs/SPLIT_PROTOCOL.md) | The frozen split and how leakage is prevented |
 | [docs/DOWNLOAD_AND_STORAGE.md](docs/DOWNLOAD_AND_STORAGE.md) | How to get the data |
@@ -44,7 +51,7 @@ Images are 640×640 8-bit grayscale PNGs (checked on the 10,407-image sample).
 
 ## Install
 
-Python 3.11 or newer. From the repository root:
+Python 3.11 or newer (the in-class demo machine uses `python3.12`). From the repository root:
 
 ```
 python -m venv .venv
@@ -85,9 +92,32 @@ python -m drone_rf.cli compare --runs runs --split val
 python -m drone_rf.cli figures --runs runs --split val --image-dir data/selected
 ```
 
-These commands are tested on synthetic fixtures. They have not yet been run on the real images.
-Training runs on CPU; measured speed on the development laptop is about 25–30 images/s for the scratch
-CNN and about 20 images/s for ResNet18.
+All of these except `infer` have been run on the real images (see RESULTS.md). Training runs on CPU.
+Measured on the development laptop: about 2.5 minutes per epoch for the scratch CNN on the 1,616
+clean training images (A1), and about 8 minutes per epoch on all 7,195 training images (C1).
+
+## Tune and analyse errors
+
+```
+python -m drone_rf.cli tune --set augment --dry-run          # list the runs and what each changes
+python -m drone_rf.cli tune --set augment                    # T0-T4, about 4 hours on the laptop CPU (ESTIMATE)
+python -m drone_rf.cli tune --set hparams --skip-existing    # T5-T8, about 3.5 hours (ESTIMATE)
+python -m drone_rf.cli tune --set models --skip-existing     # C1b (C1 already done), about 2 hours (ESTIMATE)
+python -m drone_rf.cli error-gallery --run runs/c1_scratch_cnn_all_snr
+```
+
+`tune` trains each config of a set in turn and appends one row per run (finished, crashed or
+interrupted) to [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) and `artifacts/results/tuning_log.csv`.
+`error-gallery` writes the misclassified validation images, grouped by SNR level, with counts, to
+`artifacts/figures/errors/<run>_val/index.md`. Both use the validation split only. Run them from
+the repository root. These two commands are tested on synthetic fixtures; they have not been run on
+the real images yet.
+
+**No suitable laptop or no time?** Open
+[notebooks/train_on_colab.ipynb](notebooks/train_on_colab.ipynb) in Google Colab with a GPU runtime
+and choose *Run all*. It rebuilds the data on Colab's disk, checks the split fingerprint, runs C1,
+C1b and both tuning sets, keeps each finished run on your Google Drive, and draws the error
+galleries. Compare Colab runs with Colab runs: GPU and CPU numbers differ slightly.
 
 All commands: `python -m drone_rf.cli --help`.
 

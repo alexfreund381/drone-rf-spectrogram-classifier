@@ -1,0 +1,6 @@
+# T5 = T0 with a 3x LOWER learning rate (0.0003 instead of 0.001).
+# Smaller steps: steadier but slower learning. With only 6 epochs it may simply not get as far.
+base: t0_baseline.yaml
+run_name: t5_lr_low
+train:
+  lr: 0.0003

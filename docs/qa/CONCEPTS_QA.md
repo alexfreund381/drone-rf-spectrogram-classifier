@@ -1,8 +1,8 @@
 # Conceptual Q&A
 
 Plain-language questions and answers about the project. Format and rules are in
-[../DOCUMENTATION_GUIDE.md](../DOCUMENTATION_GUIDE.md) §3. Results quoted here are validation results for models trained on clean images only; the test set has
-not been used.
+[../DOCUMENTATION_GUIDE.md](../DOCUMENTATION_GUIDE.md) §3. Results quoted here are validation results (models trained on clean images, and the scratch CNN
+trained on all SNR levels); the test set has not been used.
 
 All entries below are **drafts** and need review by a teammate.
 
@@ -492,3 +492,149 @@ noise levels, so we do not know whether pretraining helps under the better train
 none of this has been checked on the test set.
 
 *Status: draft · Evidence: VERIFIED on validation data; comparison incomplete (C1b not run)*
+
+---
+
+## Part 6 — Tuning and error analysis
+
+These entries describe tools and plans added on 2026-12-01. **None of the tuning runs or error
+galleries has been run on real images yet**, so there are no tuning results to quote.
+
+### Q: What is data augmentation, and why would it help?
+
+**Short answer:** Showing the network slightly altered copies of the training images, so it learns
+what does not matter (for example the exact position of a burst) instead of memorising details.
+
+**Explanation:** A network can reach a low training loss by remembering particular images. If, every
+epoch, each image is moved a little or has a strip blanked out, remembering exact pixels stops
+working, and the network has to rely on features that survive those changes. It is like practising
+reading with different handwriting so you learn the letters, not one person's style. The analogy
+stops being accurate when the change alters the meaning: an altered image must still be a correct
+example of its class, otherwise we are teaching the wrong thing.
+
+**In our project:** `preprocessing.augment`, switched on per config in its `augment:` section, applied
+to training images only. Tuning set `augment` (runs T1–T4 in `docs/EXPERIMENTS.md`) compares each
+option with no augmentation (T0).
+
+**Follow-up you might get:** *Do you augment validation images too?* No. Validation images must be
+the same in every epoch and every run, otherwise a score change could come from a changed exam
+instead of a changed model. A test (`test_validation_dataset_is_never_augmented`) checks this.
+
+*Status: draft · Evidence: design decision; no results yet*
+
+### Q: Which augmentations make sense for a spectrogram, and which do not?
+
+**Short answer:** Small shifts and blanking narrow bands of time or frequency make sense; flips,
+rotations and colour changes do not, because they produce images no real radio recording could
+produce.
+
+**Explanation:** In a photo, a cat flipped left-to-right is still a cat. In a spectrogram one axis is
+time and the other is frequency. Flipping the frequency axis swaps low and high frequencies; flipping
+the time axis plays the recording backwards; rotating by 90° swaps time and frequency. The pixel value
+is measured signal power, so "colour jitter" would change the measurement itself, and the images are
+one-channel anyway. What does make sense:
+- a **small random crop with padding** (up to 8 of 224 pixels): the same burst a moment earlier or later,
+  or on a neighbouring channel;
+- **time masking** and **frequency masking** (the idea of SpecAugment, from speech recognition):
+  blank one or two narrow full-length bands, so the network cannot depend on a single strip.
+
+We also left out brightness changes on purpose: overall brightness is exactly the "recording room"
+cue a 39-number baseline uses, and changing it would mix augmentation with the confound question.
+
+**In our project:** `configs/tuning/t1_aug_crop.yaml` to `t4_aug_combined.yaml`. The README does not
+say which image axis is time, so masking is tried along each image axis separately (T2 and T3).
+`AugmentConfig` rejects any option it does not know, so a flip cannot be turned on by mistake.
+
+**Follow-up you might get:** *Can masking hurt?* Yes. A mask can cover the drone burst in a drone image,
+which then still carries the label "drone" while showing no burst, and that teaches the network to
+use other cues (such as the room). Our hidden-burst test showed C1 relies on the bursts, so we keep
+masks narrow (at most 24 of 224 pixels, two per axis) and compare against T0 before keeping them.
+
+*Status: draft · Evidence: design decision; no results yet*
+
+### Q: Which hyperparameters did you tune, and how did you avoid cheating?
+
+**Short answer:** Learning rate, weight decay and batch size of the scratch CNN, one change at a time
+against a fixed baseline, judged only on validation data.
+
+**Explanation:** Hyperparameters are settings chosen by us, not learned: how big each learning step
+is (learning rate), how strongly weights are pulled towards zero (weight decay), and how many images
+are averaged per step (batch size). Each tuning run changes one of them and keeps everything else
+equal, including the number of epochs, so a difference in the result can be traced to that one
+change. "Cheating" would be choosing settings by looking at the test set: the test score would then
+be part of the tuning and no longer an honest estimate. Our tuning reads only validation metrics; the
+test split is used once at the end.
+
+**In our project:** `configs/tuning/t5_lr_low.yaml` (0.001 → 0.0003), `t6_lr_high.yaml` (→ 0.003),
+`t7_weight_decay_high.yaml` (0.0001 → 0.01), `t8_batch_64.yaml` (32 → 64). Run with
+`python -m drone_rf.cli tune --set hparams`; each run adds a row to `docs/EXPERIMENTS.md`, including
+the exact config difference, validation loss, accuracy, macro-F1 and accuracy in three SNR bands.
+
+**Follow-up you might get:** *Why only six epochs per run?* So a whole set fits into an evening on
+the laptop CPU (about 50 minutes per run, an estimate from measured epoch times). It is a screening
+budget: the best change is rerun at the full 10 epochs (run C2) before we claim it is better, and
+differences of a point or two between rows can be noise, because each row is a single run.
+
+*Status: draft · Evidence: design decision; no results yet*
+
+### Q: Why tune on noisy images instead of the clean ones?
+
+**Short answer:** Because on clean images everything already scores about 100%, so no setting could
+look better or worse.
+
+**Explanation:** Tuning compares scores. If the baseline is already perfect, every variant ties and
+we learn nothing. On all noise levels the scratch CNN scored 0.962, so there is room to see changes,
+and the noisy range is where our models actually differ.
+
+**In our project:** `docs/RESULTS.md`, Table 1 (clean, saturated) and Table 3 (all SNR levels).
+`t0_baseline.yaml` uses C1's all-SNR data.
+
+**Follow-up you might get:** *Then why does the old A2 config augment clean images?* It was written
+before we knew clean images were saturated. The T1–T4 runs replace it.
+
+*Status: draft · Evidence: VERIFIED (saturation, validation data)*
+
+### Q: What does the error gallery show, and what can it not show?
+
+**Short answer:** Every validation image a model got wrong, sorted by noise level, with false alarms
+and missed drones separated and counted, so we can see where and how each model fails.
+
+**Explanation:** A single accuracy number hides where the mistakes are. The gallery splits them by
+SNR level, because noise is the main thing that changes difficulty in this dataset, and by kind: a
+*false alarm* is a background image called "drone"; a *missed drone* is a drone image called
+"background". For each level it draws the most confident mistakes, labelled with the source sample,
+transmitter tag and the model's score, and a bar chart shows how many errors of each kind there are
+at every level.
+
+**In our project:** `python -m drone_rf.cli error-gallery --run runs/<run>`, output in
+`artifacts/figures/errors/<run>_val/index.md`. Validation only: it refuses any predictions file with
+test rows.
+
+**Follow-up you might get:** *Does looking at the errors tell you why the model failed?* Not by
+itself. It shows *which* images fail; the *why* is a hypothesis we then test (as the hidden-burst
+test did for the bursts). The displayed images are shrunk, so thin bursts may not be visible in the
+figure even if the model could see them.
+
+*Status: draft · Evidence: tool tested on synthetic fixtures only; no real galleries yet*
+
+### Q: Why can't you compare a run on Colab's GPU with a run on the laptop?
+
+**Short answer:** Because the same settings give slightly different numbers on different hardware,
+so a small difference could come from the machine and not from the change we made.
+
+**Explanation:** A GPU adds up numbers in a different order than a CPU, and rounding makes the
+results differ in the last digits; over thousands of training steps the models drift apart a little,
+and GPU training is not exactly repeatable even on the same GPU. The differences are small, but so
+are some of the differences we want to measure. So every run we compare is made on the same machine,
+and the experiments log records the device of every run.
+
+**In our project:** `notebooks/train_on_colab.ipynb` re-runs the baselines and C1 on Colab next to
+C1b and the tuning sets, so the Colab table is like for like. It also keeps data on Colab's local disk
+(Google Drive is slow for thousands of small files), copies each finished run to Drive, never commits
+checkpoints, and never reads the test split.
+
+**Follow-up you might get:** *Why not use Colab for everything?* Free sessions can stop at any time
+and the data must be downloaded again each session (about 3.5 GB); the laptop already has the data and
+the earlier runs.
+
+*Status: draft · Evidence: design decision; notebook not yet executed*

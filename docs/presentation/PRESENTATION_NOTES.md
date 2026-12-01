@@ -3,18 +3,20 @@
 Slide-by-slide source material. Format and rules are in
 [../DOCUMENTATION_GUIDE.md](../DOCUMENTATION_GUIDE.md) §4. Build the deck from this file.
 
-**State on 2026-11-12:** dataset counts, model sizes, and validation results for the baselines, the
-scratch CNN and the pretrained ResNet18 (all trained on clean images) are filled in. The scratch CNN trained on all SNR levels (C1) is also filled in. The ResNet18
-equivalent is not trained and the test set is untouched, so the final comparison slides are still
-placeholders. Speakers and time limits are unassigned because the presentation length has not been
-given to us.
+**State on 2026-12-01:** dataset counts, model sizes, and validation results for the baselines, the
+scratch CNN and the pretrained ResNet18 (all trained on clean images) are filled in. The scratch CNN
+trained on all SNR levels (C1) is also filled in. The ResNet18 equivalent (C1b), the tuning sets and
+the error galleries are not run and the test set is untouched, so those slides are still
+placeholders. The presentation is on **2026-12-15** (the due date), in class or as a recorded video,
+and each group member presents a part. Ownership is joint: anyone may take any section, and everyone
+must be able to answer questions on every slide. The time limit has not been given to us.
 
 | Section | Slides | Speaker |
 |---|---|---|
-| 1. Problem and data | 1–5 | TBD (workstream A) |
-| 2. Making the experiment trustworthy | 6–8 | TBD (workstream B) |
-| 3. Models and training | 9–12 | TBD (workstream C) |
-| 4. Results, limits, demo | 13–18 | TBD (workstream D) |
+| 1. Problem and data | 1–5 | TBD |
+| 2. Making the experiment trustworthy | 6–8 | TBD |
+| 3. Models, training and tuning | 9–12a | TBD |
+| 4. Results, errors, limits, demo | 13–18 | TBD |
 
 ---
 
@@ -234,6 +236,33 @@ was used once.
 
 **Evidence:** scratch CNN: 18 epochs, best at epoch 13, 43 minutes on CPU (`docs/RESULTS.md`). ResNet18: 9 epochs, best at epoch 5, 24 minutes
 
+## Slide 12a: We tuned one thing at a time, and logged every run
+
+**The one thing the audience should remember:** Each tuning run changed exactly one setting against
+the same baseline, and every run, including failed ones, is in the experiments log.
+
+**On the slide:**
+- Data preparation: random crop, time masking, frequency masking, all combined (no flips: a flipped
+  spectrogram is not a real recording)
+- Training: learning rate ×⅓ and ×3, weight decay ×100, batch size 64
+- Same 6-epoch budget for every run, all SNR levels, validation data only
+- `PLACEHOLDER` table: change → validation loss, accuracy, accuracy in the noisy band
+
+**Visual:** the auto-generated table in `docs/EXPERIMENTS.md` §3 (TO CREATE: a bar chart of
+validation accuracy per tuning run from `artifacts/results/tuning_log.csv`, once runs exist).
+
+**Say (speaker notes):** The assignment asked us to try different transforms and hyperparameters and
+to log how they changed loss and accuracy. We tuned on images at all noise levels, because on clean
+images every model already scores about 100% and nothing could improve. Every run starts from the same
+baseline and changes one setting, and the command that trains the runs also writes the log, so no
+number was typed by hand. Six epochs is a screening budget: the best change is rerun at full length
+before we trust it.
+
+**Likely question:** Why not flip the images like in normal image augmentation? → Q&A "Which
+augmentations make sense for a spectrogram…" (Part 6)
+
+**Evidence:** `PLACEHOLDER — tuning sets not run yet` (configs in `configs/tuning/`, log in `docs/EXPERIMENTS.md`)
+
 *Handoff:* "Here is what happened on recordings the models had never seen."
 
 ---
@@ -269,9 +298,22 @@ needs ResNet18 and the all-SNR runs).
 
 ## Slide 16: Failure cases
 
-**Visual:** `PLACEHOLDER` gallery of false positives and false negatives with source IDs.
+**The one thing the audience should remember:** `PLACEHOLDER` (at which noise levels each model fails,
+and whether it fails by false alarms or by missed drones).
 
-**Evidence:** `PLACEHOLDER — no result yet`
+**On the slide:**
+- Bar chart: errors per SNR level, false alarms vs. missed drones, image count per level
+- One or two example rows of misclassified spectrograms, with source sample and score
+
+**Visual:** `artifacts/figures/errors/<run>_val/errors_by_snr.png` and one
+`artifacts/figures/errors/<run>_val/snr_<level>db.png`, made by
+`python -m drone_rf.cli error-gallery --run runs/<run>` (validation split only), for C1, C1b and the
+final scratch-CNN run.
+
+**Likely question:** Does the gallery tell you why the model failed? → Q&A "What does the error
+gallery show…" (Part 6)
+
+**Evidence:** `PLACEHOLDER — no result yet` (tool tested on synthetic fixtures only)
 
 ## Slide 17: What this does and does not show
 

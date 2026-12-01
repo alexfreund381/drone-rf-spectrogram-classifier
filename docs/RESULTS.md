@@ -289,5 +289,6 @@ the models stop working.
 ## Not yet run
 
 C1b (pretrained ResNet18 trained on all SNR levels), the control for the hidden-burst test, a longer
-C1 run (it was still improving at its last epoch), A2 (augmentation), a randomly initialised ResNet18 (to separate architecture from pretraining), any input-size ablation,
+C1 run (it was still improving at its last epoch), the augmentation and hyperparameter tuning sets
+(T0–T8, which replace A2; plan and log in EXPERIMENTS.md), a randomly initialised ResNet18 (to separate architecture from pretraining), any input-size ablation,
 the error gallery, and the single final test-set evaluation.
