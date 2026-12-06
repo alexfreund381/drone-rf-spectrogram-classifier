@@ -476,29 +476,32 @@ levels (run C1). Validation accuracy across all noise levels rose from 0.713 to 
 
 ### Q: What mattered more, the choice of network or the training data?
 
-**Short answer:** So far, the training data. Changing the network from our scratch CNN to a pretrained
-ResNet18 changed little; changing the training images from clean-only to all noise levels changed a
-lot.
+**Short answer:** The training data mattered most. Changing the training images from clean-only to all
+noise levels changed a lot (0.713 to 0.962 for the scratch CNN). Once both networks had the better
+training data, the pretrained ResNet18 was somewhat better than the scratch CNN (0.982 against 0.966
+accuracy on Colab), a smaller step.
 
 **Explanation:** With clean-only training, the scratch CNN and the pretrained ResNet18 scored 0.713
 and 0.675 on validation images at all noise levels, a difference smaller than the uncertainty. With
-the scratch CNN unchanged but trained on all noise levels, the score became 0.962. A model can only
-learn to handle conditions it has seen.
+the scratch CNN unchanged but trained on all noise levels, the score became 0.962 on the laptop. A
+model can only learn to handle conditions it has seen. When we then trained ResNet18 the same way (run
+C1b, Colab GPU) it made 30 mistakes on 1,671 validation images against 57 for the scratch CNN.
 
-**In our project:** `docs/RESULTS.md`, Tables 2 and 3.
+**In our project:** `docs/RESULTS.md`, Tables 2, 3 and 4.
 
-**Follow-up you might get:** *Is that conclusion final?* No. We have not yet trained ResNet18 on all
-noise levels, so we do not know whether pretraining helps under the better training condition, and
-none of this has been checked on the test set.
+**Follow-up you might get:** *Is that conclusion final?* No. The ResNet18 advantage is from one
+training run each, and the uncertainty intervals of the two models overlap slightly. Nothing here has
+been checked on the test set, which we evaluate once, after choosing the models.
 
-*Status: draft · Evidence: VERIFIED on validation data; comparison incomplete (C1b not run)*
+*Status: draft · Evidence: VERIFIED on validation data (laptop CPU for the first comparison, Colab GPU for the second)*
 
 ---
 
 ## Part 6 — Tuning and error analysis
 
-These entries describe tools and plans added on 2026-12-01. **None of the tuning runs or error
-galleries has been run on real images yet**, so there are no tuning results to quote.
+These entries describe the tuning tools and what they produced. The tuning sets (T0–T8), the pretrained
+ResNet18 on all SNR levels (C1b) and the error galleries for C1 and C1b were run on a Colab GPU on
+2026-12-03; the entries say what they showed. Validation data only; the test split is untouched.
 
 ### Q: What is data augmentation, and why would it help?
 
@@ -520,7 +523,7 @@ option with no augmentation (T0).
 the same in every epoch and every run, otherwise a score change could come from a changed exam
 instead of a changed model. A test (`test_validation_dataset_is_never_augmented`) checks this.
 
-*Status: draft · Evidence: design decision; no results yet*
+*Status: draft · Evidence: design decision; the tuning results are in `docs/RESULTS.md` Table 5*
 
 ### Q: Which augmentations make sense for a spectrogram, and which do not?
 
@@ -550,7 +553,11 @@ which then still carries the label "drone" while showing no burst, and that teac
 use other cues (such as the room). Our hidden-burst test showed C1 relies on the bursts, so we keep
 masks narrow (at most 24 of 224 pixels, two per axis) and compare against T0 before keeping them.
 
-*Status: draft · Evidence: design decision; no results yet*
+**What happened:** Masking along either axis (T2, T3) lowered macro-F1 (0.907 and 0.927 against 0.940
+for T0) and raised false alarms, and crop alone (T1, 0.932) was no better than no augmentation. See
+the next entry for what that does and does not mean.
+
+*Status: draft · Evidence: design decision; results VERIFIED on validation data (`docs/RESULTS.md` Table 5)*
 
 ### Q: Which hyperparameters did you tune, and how did you avoid cheating?
 
@@ -575,7 +582,11 @@ the laptop CPU (about 50 minutes per run, an estimate from measured epoch times)
 budget: the best change is rerun at the full 10 epochs (run C2) before we claim it is better, and
 differences of a point or two between rows can be noise, because each row is a single run.
 
-*Status: draft · Evidence: design decision; no results yet*
+**What happened:** None of these four changed settings beat the T0 baseline (macro-F1 0.940): weight
+decay 0.01 gave 0.937, batch size 64 gave 0.904, and both learning-rate changes were lower (0.899 and
+0.888). Each of them took about 1.7 minutes on the Colab GPU.
+
+*Status: draft · Evidence: design decision; results VERIFIED on validation data (`docs/RESULTS.md` Table 5)*
 
 ### Q: Why tune on noisy images instead of the clean ones?
 
@@ -587,7 +598,8 @@ we learn nothing. On all noise levels the scratch CNN scored 0.962, so there is 
 and the noisy range is where our models actually differ.
 
 **In our project:** `docs/RESULTS.md`, Table 1 (clean, saturated) and Table 3 (all SNR levels).
-`t0_baseline.yaml` uses C1's all-SNR data.
+`t0_baseline.yaml` uses C1's all-SNR data. The result confirmed there was room: T0 scored 0.940, and
+the tuning rows ranged from 0.888 to 0.940.
 
 **Follow-up you might get:** *Then why does the old A2 config augment clean images?* It was written
 before we knew clean images were saturated. The T1–T4 runs replace it.
@@ -615,7 +627,60 @@ itself. It shows *which* images fail; the *why* is a hypothesis we then test (as
 test did for the bursts). The displayed images are shrunk, so thin bursts may not be visible in the
 figure even if the model could see them.
 
-*Status: draft · Evidence: tool tested on synthetic fixtures only; no real galleries yet*
+**What it showed:** see the next entry. The galleries for C1 and C1b are real now
+(`artifacts/figures/errors/c1_scratch_cnn_all_snr_val/` and `.../c1b_resnet18_all_snr_val/`).
+
+*Status: draft · Evidence: VERIFIED on validation data (Colab predictions)*
+
+### Q: Which model is better, the scratch CNN or the pretrained ResNet18, and how sure are you?
+
+**Short answer:** On our validation images the pretrained ResNet18 is better (macro-F1 0.979 against
+0.961; 30 mistakes against 57), but we ran each model once, so we say "consistently better here", not
+"proven better".
+
+**Explanation:** Both networks were trained on images at all noise levels, on the same Colab GPU, with
+the same split, and scored on the same 1,671 validation images. Macro-F1 averages how well the model
+does on each class, so it is not fooled by there being more drone than background images. The
+"95% interval" is a range for the score that comes from resampling whole recordings (groups) rather
+than single images, because the 26 noise copies of one recording are not 26 independent examples. The
+intervals are 0.946–0.971 for the scratch CNN and 0.971–0.987 for ResNet18; they barely overlap, which
+is suggestive, not conclusive. The ResNet18 also has 29 times as many parameters (11.2 million against
+0.39 million), so "better" has a cost in size, though both trained in under three minutes on the GPU.
+
+**In our project:** `docs/RESULTS.md` Table 4; `artifacts/results/compare_val_colab.csv`.
+
+**Follow-up you might get:** *Is ResNet18 better because of pretraining?* We do not know. C1b differs
+from C1 in architecture, initial weights and training schedule at once. A ResNet18 started from random
+weights would separate pretraining from architecture; we have not run it. *Which one will you
+present as final?* Not decided: the team chooses from validation results, then evaluates the choice
+once on the test set.
+
+*Status: draft · Evidence: VERIFIED on validation data, one seed each*
+
+### Q: Where does each model make its mistakes?
+
+**Short answer:** Mostly at the very noisiest levels (−30 and −28 dB), mostly by missing drones. The
+scratch CNN also makes errors in the middle range where the pretrained model rarely does, and the
+pretrained model's mistakes are more confident.
+
+**Explanation:** Of the scratch CNN's 57 mistakes, 30 are at −30 and −28 dB (127 of the 1,671
+images), and 25 of those are missed drones. For ResNet18, 21 of 30 are at those two levels, 17 of them
+missed drones. That is what we would expect: at those levels the bursts are buried in noise. At 0
+dB and above the scratch CNN misses 6 drone images and ResNet18 misses 1; neither makes a false alarm there. The
+ResNet18's mistakes are far more often "sure": 17 of its 30 mistakes have a drone score above 0.9 or
+below 0.1, against 4 of 57 for the scratch CNN, so changing the decision threshold would probably help
+the scratch CNN more. A simple 39-number brightness baseline makes 149 mistakes on the same
+validation images, including 40 false alarms at −18 to −2 dB where the networks make 6 and 3.
+
+**In our project:** `docs/RESULTS.md`, "Error galleries"; pictures and counts in
+`artifacts/figures/errors/<run>_val/index.md`.
+
+**Follow-up you might get:** *Why does the model miss them?* We do not know yet. The gallery shows which
+images are missed, not why; we have not compared them with the automatic burst boxes. *Is it a problem
+that a model is "sure" and wrong?* It matters if someone relies on the score as a probability; we have
+not checked whether the scores are calibrated.
+
+*Status: draft · Evidence: VERIFIED on validation data (Colab predictions)*
 
 ### Q: Why can't you compare a run on Colab's GPU with a run on the laptop?
 
@@ -629,7 +694,9 @@ are some of the differences we want to measure. So every run we compare is made 
 and the experiments log records the device of every run.
 
 **In our project:** `notebooks/train_on_colab.ipynb` re-runs the baselines and C1 on Colab next to
-C1b and the tuning sets, so the Colab table is like for like. It also keeps data on Colab's local disk
+C1b and the tuning sets, so the Colab table is like for like. It did make a visible difference: the
+same C1 settings scored 0.962 accuracy on the laptop and 0.966 on Colab. That is why the C1 against
+C1b comparison uses the Colab C1, not the laptop C1. It also keeps data on Colab's local disk
 (Google Drive is slow for thousands of small files), copies each finished run to Drive, never commits
 checkpoints, and never reads the test split.
 
@@ -637,4 +704,4 @@ checkpoints, and never reads the test split.
 and the data must be downloaded again each session (about 3.5 GB); the laptop already has the data and
 the earlier runs.
 
-*Status: draft · Evidence: design decision; notebook not yet executed*
+*Status: draft · Evidence: VERIFIED (C1 on both machines, `docs/RESULTS.md` Tables 3 and 4); the notebook was run on 2026-12-03*

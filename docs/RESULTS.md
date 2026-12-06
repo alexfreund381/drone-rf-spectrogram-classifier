@@ -1,21 +1,37 @@
 # Results
 
-**State on 2026-11-12: validation results for the baselines (A0), the scratch CNN (A1) and the
-pretrained ResNet18 (B1) trained on clean images (SNR 10–20 dB), and for the scratch CNN trained on
-all SNR levels (C1).** A ResNet18 trained on all SNR levels (C1b) has not been run.
+**State on 2026-12-06: validation results for the baselines (A0), the scratch CNN (A1) and the
+pretrained ResNet18 (B1) trained on clean images (SNR 10–20 dB) and for the scratch CNN trained on
+all SNR levels (C1), all run on the laptop CPU (Tables 1–3); plus the Colab GPU runs of 2026-12-03:
+C1 and the pretrained ResNet18 trained on all SNR levels (C1b), the nine tuning runs T0–T8, the A0
+baselines, and the error galleries for C1 and C1b (Tables 4–5 and "Error galleries").**
 **The test split has not been touched.**
 
 **Short version.** On clean images everything, including a 39-number brightness baseline, is
 essentially perfect, so clean images cannot rank the models. Trained on all SNR levels, the scratch
-CNN reaches 0.962 validation accuracy across all 26 levels and beats the same baseline trained the
-same way (0.911). See "Table 3". Everything here may change the choice of models; nothing here is a final result.
+CNN reaches 0.962 validation accuracy across all 26 levels on the laptop (0.966 on Colab) and beats
+the same baseline trained the same way (0.911). On Colab the pretrained ResNet18 trained the same way
+reaches 0.982 accuracy and 0.979 macro-F1 against 0.961 for the scratch CNN, with fewer errors in
+every noise band; its 95% interval barely overlaps the scratch CNN's, so we call it a consistent edge
+on one seed, not a proven gap. None of the eight tuning changes beat the T0 baseline. More than half
+of the remaining errors of each network are at −30 and −28 dB. See Tables 3–5. Everything here may change
+the choice of models; **nothing here is a final result, and the model choice and the test-set
+evaluation are still to be done.**
 
 All numbers are from real images (the 10,407-image pilot sample), frozen split `ddfcbce03785a3af`.
+Tables 1–3 were made on the laptop CPU; Tables 4–5 and the galleries on one Colab GPU. GPU and CPU
+runs differ slightly (the same C1 configuration gave 0.962 accuracy on the laptop and 0.966 on Colab),
+so each comparison below uses runs from one machine only.
 
 | Source file | Contents |
 |---|---|
 | `artifacts/results/compare_val_snr10to20.csv` | Table 1 |
 | `artifacts/results/compare_val_all_snr.csv` | Tables 2 and 3 |
+| `artifacts/results/compare_val_colab.{csv,md}` | Tables 4 and 5 (Colab GPU runs) |
+| `artifacts/results/tuning_log.csv`, `docs/EXPERIMENTS.md` §3 | Table 5 (the automatic tuning log) |
+| `artifacts/runs_colab/<run>/` | Colab per-run config, meta, per-epoch log, validation metrics and predictions (no checkpoints) |
+| `artifacts/figures/val_all_snr_colab/` | Colab confusion matrices, curves and SNR plots |
+| `artifacts/figures/errors/<run>_val/` | Error galleries for C1 and C1b (`index.md`, `errors.csv`, `error_counts.csv`) |
 | `artifacts/results/masked_bursts_<run>_val_*.json` | Hidden-burst test |
 | `artifacts/results/intensity_by_class_and_snr_train.csv` | Brightness by class and SNR |
 | `artifacts/figures/val_snr10to20/`, `artifacts/figures/val_all_snr/` | Curves, confusion matrices, SNR plots |
@@ -254,6 +270,162 @@ Hidden-burst test for C1 (all SNR levels, 1,143 drone images): drone recall fall
   bursts are visible at those levels or whether another cue is being used.
 - Each SNR level has 52–84 images, so single-level numbers are rough.
 
+## Table 4 — Colab: both models trained on all SNR levels (C1 and C1b)
+
+Run on one Colab GPU on 2026-12-03, commit `de6ba4b`, validation split only, 1,671 images, 98 groups.
+Source: `artifacts/results/compare_val_colab.csv`; confusion matrices from
+`artifacts/runs_colab/<run>/metrics_val.json`; figures in `artifacts/figures/val_all_snr_colab/`.
+
+| Run | Accuracy | Balanced accuracy | Macro-F1 (95% interval) | Drone recall | Drone precision | False-positive rate |
+|---|---|---|---|---|---|---|
+| A0 majority | 0.684 | 0.500 | 0.406 (0.371–0.436) | 1.000 | 0.684 | 1.000 |
+| A0 brightness | 0.684 | 0.501 | 0.408 (0.372–0.440) | 0.999 | 0.684 | 0.998 |
+| A0 energy | 0.911 | 0.900 | 0.898 (0.874–0.918) | 0.929 | 0.940 | 0.129 |
+| C1 scratch CNN | 0.966 | 0.966 | 0.961 (0.946–0.971) | 0.966 | 0.984 | 0.034 |
+| **C1b pretrained ResNet18** | **0.982** | 0.983 | **0.979 (0.971–0.987)** | 0.981 | 0.993 | 0.015 |
+
+Confusion matrices (rows = true, columns = predicted, order [background, drone]): C1
+`[[510, 18], [39, 1104]]`, C1b `[[520, 8], [22, 1121]]`. C1b has 30 errors against 57 for C1.
+
+| | C1 scratch CNN | C1b pretrained ResNet18 |
+|---|---|---|
+| Parameters | 388,834 | 11,177,538 |
+| Training | 10 epochs, learning rate 0.001, cosine schedule, early stopping with patience 3 | 2 head-only epochs (learning rate 0.001), then up to 6 fine-tuning epochs at learning rate 0.0001, no schedule, patience 3; 8 epochs run |
+| Best epoch (kept checkpoint) | 10 of 10 | 7 of 8 |
+| Wall time on the GPU | 172 s | 166 s |
+
+**Reading.**
+- On the condition that matters (all noise levels, same machine, same split), the pretrained ResNet18
+  is better than the scratch CNN on every headline measure: fewer false alarms (8 against 18) and
+  fewer missed drones (22 against 39). Macro-F1 is 0.979 against 0.961. This is the comparison the
+  assignment asks for, and the answer on these validation data is that pretraining helps once the
+  training data covers the noise.
+- The two 95% intervals for macro-F1 (0.971–0.987 and 0.946–0.971) overlap only barely (0.9707
+  against 0.9711) and do not clearly separate. With one seed per model we describe the edge as consistent, not established. Of the 1,671
+  images, C1b is right on 39 that C1 gets wrong and wrong on 12 that C1 gets right; both are wrong on 18.
+  These images come from only 98 groups, so they are not independent evidence.
+- C1 here (0.966 accuracy, 0.961 macro-F1) and the laptop C1 in Table 3 (0.962, 0.957) are the same
+  configuration and seed on different hardware. Differences of about 0.004 are therefore within what a
+  change of machine alone produces.
+- Earlier (Table 2) the pretrained network was no better than the scratch CNN when both were trained
+  on clean images only. The difference between then and now is the training data, not the network:
+  the training data decides whether the pretrained model's advantage can show.
+- The brightness-type baseline (A0 energy, 0.911 accuracy) is still the reference to beat; both
+  networks do so, C1b by about 7 accuracy points.
+- Cost: C1b has 29 times as many parameters. Both trained in under 3 minutes on the GPU.
+
+**What this does not show.** It does not show that ResNet18 recognises drone signals better in any
+real-world sense (the recording-environment confound is unchanged, see CONFOUNDS_AND_LIMITATIONS.md),
+and the hidden-burst test has not been run on C1b, so we do not know whether it relies on the bursts.
+It is validation data, one seed each, and the model has not been chosen yet.
+
+## Table 5 — Colab: the tuning runs (scratch CNN, all SNR levels, 6 epochs each)
+
+T0 is the baseline (C1's settings on a fixed 6-epoch budget with no early stopping); every other row
+changes the one setting named. Source: `artifacts/results/compare_val_colab.csv` and
+`artifacts/results/tuning_log.csv` (also `docs/EXPERIMENTS.md` §3). "Δ macro-F1" is the row's macro-F1
+minus T0's, from the unrounded values. Accuracy by SNR pools ≤ −20 dB / −18 to −2 dB / ≥ 0 dB.
+
+| Run | Config | What changes vs. T0 | Accuracy | Macro-F1 (95% interval) | Δ macro-F1 | Drone recall | False-positive rate | Accuracy by SNR band | Epochs run (best) |
+|---|---|---|---|---|---|---|---|---|---|
+| T0 | `t0_baseline` | nothing (baseline) | 0.949 | 0.940 (0.922–0.953) | 0 | 0.976 | 0.110 | 0.831 / 0.968 / 0.996 | 6 (5) |
+| T1 | `t1_aug_crop` | random crop, up to 8 px each axis | 0.941 | 0.932 (0.913–0.945) | −0.009 | 0.955 | 0.089 | 0.786 / 0.981 / 0.990 | 6 (5) |
+| T2 | `t2_aug_mask_x` | up to 2 masked column bands (≤ 24 px) | 0.924 | 0.907 (0.884–0.928) | −0.033 | 0.990 | 0.218 | 0.794 / 0.926 / 0.990 | 6 (6) |
+| T3 | `t3_aug_mask_y` | up to 2 masked row bands (≤ 24 px) | 0.939 | 0.927 (0.909–0.942) | −0.014 | 0.986 | 0.163 | 0.815 / 0.949 / 0.996 | 6 (6) |
+| T4 | `t4_aug_combined` | crop + both maskings | 0.914 | 0.893 (0.874–0.914) | −0.047 | 0.989 | 0.248 | 0.735 / 0.928 / 0.996 | 6 (5) |
+| T5 | `t5_lr_low` | learning rate 0.0003 | 0.919 | 0.899 (0.878–0.919) | −0.041 | 0.993 | 0.242 | 0.780 / 0.923 / 0.988 | 6 (5) |
+| T6 | `t6_lr_high` | learning rate 0.003 | 0.911 | 0.888 (0.857–0.917) | −0.052 | 0.996 | 0.273 | 0.762 / 0.905 / 0.993 | 6 (6) |
+| T7 | `t7_weight_decay_high` | weight decay 0.01 | 0.946 | 0.937 (0.921–0.949) | −0.003 | 0.974 | 0.114 | 0.825 / 0.963 / 0.996 | 6 (6) |
+| T8 | `t8_batch_64` | batch size 64 | 0.917 | 0.904 (0.884–0.919) | −0.036 | 0.936 | 0.125 | 0.733 / 0.961 / 0.978 | 6 (5) |
+
+**Reading.**
+- **No change improved on the baseline.** The best row after T0 is T7 (weight decay 0.01) at 0.937
+  against 0.940, a difference far inside the intervals. T1 (crop) is 0.932, also not distinguishable.
+  The other six rows are 0.888–0.927. On this data, with this short budget, the defaults were already a
+  good place to be.
+- **Masking and learning-rate changes moved the model toward "drone".** In T2–T6 drone recall rises
+  (0.986–0.996 against 0.976) while the false-positive rate climbs from 0.110 to 0.163–0.273. The same network is calling more images "drone", not seeing more. Because accuracy
+  and macro-F1 both fall, this is a worse trade at the default threshold.
+- **Where the changes hurt most.** At ≤ −20 dB T4 (0.735) and T8 (0.733) are about 10 points below T0
+  (0.831); in the −18 to −2 dB band the rows range 0.905–0.981 and T1 is the only one above T0 (0.981
+  against 0.968). At ≥ 0 dB every row is 0.978–0.996.
+- **The budget matters more than the settings.** C1, the same network with 10 epochs and early
+  stopping allowed, scores 0.961 macro-F1 against 0.940 for T0 at 6 epochs. Four tuning runs (T2, T3,
+  T6, T7) kept their best epoch at the last epoch, so a longer budget might reorder the rows.
+- Each row is one seed, the intervals are 0.03–0.06 wide, and all rows share the same 1,671 validation
+  images from 98 groups; differences of one or two points between rows should not be read as real.
+
+**What this does not show.** It does not show that augmentation or these hyperparameters are
+useless: only that these specific single changes, at a 6-epoch screening budget and one seed, did not
+help the scratch CNN on validation data. The tuning was done on validation data, so the validation
+score of whichever setting we pick is a little optimistic; the test split is what remains for an
+unbiased number. No tuning was done for C1b.
+
+## Error galleries (validation, Colab runs C1 and C1b)
+
+Made with `python -m drone_rf.cli error-gallery` on the Colab predictions
+(`artifacts/runs_colab/<run>/predictions_val.csv`). Each gallery folder holds `index.md` (the counts
+by SNR and the pictures), `error_counts.csv`, `errors.csv` (every misclassified image with its source
+sample, group, SNR and score) and one PNG per SNR level with errors: up to 8 images per error kind,
+most confident mistakes first. Open `artifacts/figures/errors/<run>_val/index.md` to look at them.
+**False alarm** = a background image called drone; **missed drone** = a drone image called background.
+
+| | C1 scratch CNN | C1b pretrained ResNet18 |
+|---|---|---|
+| Errors (of 1,671) | 57 | 30 |
+| False alarms (of 528 background) | 18 | 8 |
+| Missed drones (of 1,143 drone) | 39 | 22 |
+| Errors at −30 and −28 dB (127 images) | 30 (5 false alarms, 25 missed) | 21 (4 false alarms, 17 missed) |
+| Errors at 0 dB and above (723 images) | 6 (all missed drones) | 1 (a missed drone, +6 dB) |
+| SNR levels with at least one error | 18 of 26 | 9 of 26 |
+| Source groups containing at least one error | 38 of 98 | 23 of 98 |
+
+Errors by SNR band (false alarms / missed drones; the last column is the energy baseline from the
+same Colab run for reference; from the `predictions_val.csv` files):
+
+| SNR (dB) | Images (background / drone) | C1 | C1b | A0 energy |
+|---|---|---|---|---|
+| −30 and −28 | 127 (40 / 87) | 5 / 25 | 4 / 17 | 8 / 52 |
+| −26 to −20 | 251 (73 / 178) | 7 / 6 | 1 / 2 | 14 / 22 |
+| −18 to −2 | 570 (175 / 395) | 6 / 2 | 3 / 2 | 40 / 0 |
+| 0 to 20 | 723 (240 / 483) | 0 / 6 | 0 / 1 | 6 / 7 |
+
+**Where each model fails.**
+- **Mostly at the lowest noise levels, by missing drones.** Both networks make more than half of their
+  errors at −30 and −28 dB (C1: 30 of 57; C1b: 21 of 30), and most of those are missed drones: C1
+  misses 25 of 87 drone images there (29%), C1b 17 (20%). At −30 dB C1 is wrong on 22 of 74 images
+  (error rate 0.30) and C1b on 17 of 74 (0.23). This is where the bursts are weakest, so a miss is the
+  expected failure. The energy baseline misses 52 of the same 87.
+- **C1 has more errors in the middle range.** From −26 to −20 dB C1 makes 13 errors and C1b 3. C1's
+  worst single level above −28 dB is −24 dB (7 errors from 60 images: 3 false alarms, 4 misses). C1b
+  has no errors at all from −20 to −14 dB.
+- **False alarms are spread over many noise levels for C1, and concentrated for C1b.** C1's 18 false
+  alarms occur at 12 different SNR levels from −30 to −6 dB (1–3 per level) and come from 14 groups.
+  C1b's 8 occur at only four levels (two each at −30, −28; one at −24; three at −10 dB) and come from
+  5 groups. Neither network makes a false alarm at 0 dB or above; the energy baseline makes 6 there.
+- **Clean images: nearly perfect.** Above 0 dB C1 misses 6 drone images (at +6, +8, +12, +16, +18 dB;
+  2, 1, 1, 1, 1) and C1b misses one (+6 dB). These are single images; we have not looked at what they
+  have in common.
+- **By transmitter family (share correct, all noise levels).** Background (`labnoise`): C1 0.966,
+  C1b 0.985. Drone families, C1 / C1b: DJI 0.942 / 0.994, FutabaT14 0.952 / 0.982, FutabaT7
+  0.978 / 0.957, Graupner 0.990 / 0.990, Turnigy 0.991 / 0.982, Taranis 0.980 / 0.976. C1b is lower
+  than C1 only for FutabaT7 (4 errors of 93 images against 2), Turnigy (2 against 1) and Taranis (6
+  against 5); these are single-image differences from 6 to 13 groups per family, so do not read
+  anything into them. The differences that stand out are where C1 does worse than C1b: DJI (9 errors from 155
+  images against 1) and FutabaT14 (21 from 435 against 8); even these come from only 10 and 26 validation groups.
+- **How confident the mistakes are.** C1's errors are mostly near the decision line: median distance of
+  the score from 0.5 is 0.05 and only 4 of its 57 errors are beyond 0.9 or below 0.1. C1b's errors
+  are more decisive: median distance 0.43 and 17 of its 30 errors are beyond 0.9 or below 0.1. Its
+  false alarms average a drone score of 0.80 and its misses 0.13 (C1: 0.56 and 0.39). So ResNet18 is
+  wrong less often but, when wrong, it is more often sure of itself. Shifting the decision threshold
+  would probably help C1 more than C1b; we have not tested that.
+
+**What the galleries do not show.** They show where and how often each model is wrong, not why. We do
+not know whether the missed bursts are invisible at −30 dB or simply different from the training
+bursts, and the pictures have not been compared with the automatic boxes. The counts per SNR level are
+small (52–84 images per level, 0–3 errors per level for most), so single levels are noisy. The
+galleries come from validation predictions only; nothing here uses the test split.
+
 ## Brightness by class and SNR (training images)
 
 Mean pixel value on a 0–255 scale (`intensity_by_class_and_snr_train.csv`):
@@ -278,17 +450,27 @@ the models stop working.
   confound (CONFOUNDS_AND_LIMITATIONS.md) and is **not** evidence of drone-signal recognition.
 - They show that networks trained only on clean images fail on noisy ones, pretrained or not, and
   that training the scratch CNN on all SNR levels largely fixes it (0.713 to 0.962 validation
-  accuracy). The same experiment for ResNet18 (C1b) is not done, so the two required models have not
-  yet been compared under the condition that matters.
-- They do not show that ImageNet pretraining helps on this task. On clean images there is no room to
-  help; on noisy images the pretrained model was not better.
-- They suggest the informative comparison between models is in the −12 to 0 dB range.
+  accuracy on the laptop).
+- They show that, trained on all SNR levels on the same machine, the pretrained ResNet18 (C1b) beats
+  the scratch CNN on validation data (macro-F1 0.979 against 0.961; 30 errors against 57), with
+  intervals that just touch and one seed each (Table 4). On clean images there is no room for
+  pretraining to help (Table 1); on noisy images trained on clean data it did not help (Table 2); with
+  noisy training data it does.
+- They show that none of the eight single tuning changes (crop, two maskings, their combination, two
+  learning rates, weight decay, batch size) beat the T0 baseline at a 6-epoch budget (Table 5).
+- They show that both networks' remaining errors are mostly missed drones at −30 and −28 dB (Error
+  galleries). They do not show why.
+- They suggest the informative comparison between models is at the lowest noise levels (−30 to −20
+  dB), where the two networks differ most.
 - They are validation results on a sample with few images per SNR level. They are not test results.
 - Nothing here applies to drone signals recorded in a real radio environment.
 
 ## Not yet run
 
-C1b (pretrained ResNet18 trained on all SNR levels), the control for the hidden-burst test, a longer
-C1 run (it was still improving at its last epoch), the augmentation and hyperparameter tuning sets
-(T0–T8, which replace A2; plan and log in EXPERIMENTS.md), a randomly initialised ResNet18 (to separate architecture from pretraining), any input-size ablation,
-the error gallery, and the single final test-set evaluation.
+the single final test-set evaluation (to be run once, after the team chooses the final models from the
+validation results above), the hidden-burst test for C1b, the control for the hidden-burst test, a longer
+C1 run (it was still improving at its last epoch), a full-length (10-epoch) rerun of the best tuning
+change (run C2; no change beat the baseline, so it is optional), a randomly initialised ResNet18 (to
+separate architecture from pretraining), repeated seeds for the C1 against C1b comparison, and any
+input-size ablation. The ResNet18, tuning and error-gallery runs on real images are now done and
+reported above.

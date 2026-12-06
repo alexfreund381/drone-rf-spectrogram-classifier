@@ -3,10 +3,12 @@
 What could make our results look better than they are, how we check for it, and what the project
 cannot show regardless.
 
-**State on 2026-11-12:** the checks have been run for the baselines, the scratch CNN (A1) and the
+**State on 2026-12-06:** the checks have been run for the baselines, the scratch CNN (A1) and the
 pretrained ResNet18 (B1) on validation data. Findings are in section 8. They have also been run for the
-scratch CNN trained on all SNR levels (C1), but not for a ResNet18 trained that way, which does not
-exist yet.
+scratch CNN trained on all SNR levels (C1). A ResNet18 trained that way (C1b) now exists (Colab run of
+2026-12-03) and beats C1 on validation data, but the hidden-burst test and its control have **not**
+been run on it, so we do not yet know whether C1b's extra accuracy comes from the bursts or from the
+brightness cue.
 
 ## 1. The recording-environment confound
 
@@ -90,7 +92,7 @@ The boxes come from the authors' energy-based segmentation, not from people (CLA
 - Comparability with the source paper: it reports object-detection mAP; we report image-level
   classification metrics.
 
-## 8. Findings so far (validation data; baselines, scratch CNN A1, ResNet18 B1)
+## 8. Findings so far (validation data; baselines, scratch CNN A1 and C1, ResNet18 B1 and C1b)
 
 Numbers and source files are in [RESULTS.md](RESULTS.md).
 
@@ -119,11 +121,17 @@ Numbers and source files are in [RESULTS.md](RESULTS.md).
    from 0.962 to 0.444. This has an untested alternative explanation (the painted patches may look
    odd to the model); the control experiment is listed in the plan.
 
+8. **The pretrained ResNet18 trained on all SNR levels beats the scratch CNN on validation data**
+   (macro-F1 0.979 against 0.961; RESULTS.md Table 4). The A0 energy baseline (0.898) is the reference
+   for how much brightness alone explains, and C1b is 0.08 above it in macro-F1. This does not tell us what C1b
+   uses. Most of the remaining errors of both networks are at −30 and −28 dB, where bursts are
+   weakest (RESULTS.md, "Error galleries").
+
 **What this means for the project.** High-SNR accuracy is not a meaningful headline number on this
 dataset. The comparison between the scratch CNN and ResNet18 should be made on models trained across
 all SNR levels and judged mainly in the range where brightness alone fails, together with the
 hidden-burst test.
 
-**Not yet checked:** a ResNet18 trained on all SNR levels; the hidden-burst control; whether the brightness gap comes from
+**Not yet checked:** the hidden-burst test for the ResNet18 trained on all SNR levels (C1b); the hidden-burst control; whether the brightness gap comes from
 the recording environment, the receiver settings, or the image scaling used by the dataset authors
 (we cannot tell from the images alone).

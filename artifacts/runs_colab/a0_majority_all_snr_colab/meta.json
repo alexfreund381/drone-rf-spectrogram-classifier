@@ -1,0 +1,11 @@
+{
+  "run_name": "a0_majority",
+  "model": {
+    "name": "baseline_majority"
+  },
+  "pretrained_weights": "n/a",
+  "split_hash": "ddfcbce03785a3af",
+  "train_images": 7195,
+  "train_snr": null,
+  "input_size": 224
+}

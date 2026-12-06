@@ -3,7 +3,7 @@
 **Working title:** Drone Radio-Frequency Signal Classification from Spectrograms Using Convolutional Neural Networks
 **Course:** Intro to AI main project (computer vision / CNN option, team of 3–4)
 **Due:** 2026-12-15, presented in class (or as a recorded video) the same day
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-06
 
 This is the single document every team member should read first. It covers what we are building, the
 dataset, the software architecture, the testing strategy, the experiments, and what is left to do.
@@ -67,9 +67,9 @@ seven-class variant. These never replace the binary deliverable.
 
 ---
 
-## 2. Current status (2026-12-01)
+## 2. Current status (2026-12-06)
 
-State of `main` at commit 4d774ea plus the tuning/error-analysis tools added on 2026-12-01.
+State of `main` after PR #1 (commit `de6ba4b`) plus the Colab results of 2026-12-03 (this update).
 
 | Item | Status |
 |---|---|
@@ -78,20 +78,21 @@ State of `main` at commit 4d774ea plus the tuning/error-analysis tools added on 
 | GitHub repository | Public: https://github.com/alexfreund381/drone-rf-spectrogram-classifier |
 | Professor approval of dataset and task | **Approved** (reported by the team on 2026-11-10) |
 | Code: data pipeline, splits, both models, training, evaluation, baselines, confound checks, CLI | **Implemented** |
-| Code: spectrogram augmentations, tuning-set runner (`tune`), error gallery (`error-gallery`), Colab notebook | **Implemented 2026-12-01; tested on synthetic fixtures only, not yet run on real images** |
-| Tests | 154 passing on synthetic fixtures (`pytest -q`, 2026-12-01); 1 integration test passed (real ImageNet ResNet18 weights downloaded and verified) |
+| Code: spectrogram augmentations, tuning-set runner (`tune`), error gallery (`error-gallery`), Colab notebook | **Implemented 2026-12-01; run on the real validation images on a Colab GPU on 2026-12-03** (VERIFIED: `artifacts/results/tuning_log.csv`) |
+| Tests | Passing on synthetic fixtures (`pytest -q`); 1 integration test passed on 2026-12-01 (real ImageNet ResNet18 weights downloaded and verified). No code changed in the Colab-results update |
 | Label audit of the whole dataset | **VERIFIED**: 333,164 label files, 12,814 source samples, 12,504 usable ([DATASET_AUDIT.md](DATASET_AUDIT.md)) |
 | Train/val/test split | **Frozen**, hash `ddfcbce03785a3af` ([SPLIT_PROTOCOL.md](SPLIT_PROTOCOL.md)) |
 | Images on disk | Pilot sample: 10,407 images (3.2 GB of the 101 GB archive), 7,107 distinct source samples, on the development laptop |
 | Full 101 GB archive | Not downloaded |
 | Baselines (A0), scratch CNN (A1), pretrained ResNet18 (B1), all on clean images | **Run; validation results in [RESULTS.md](RESULTS.md)** |
-| Scratch CNN trained on all SNR levels (C1) | **Run; 0.962 validation accuracy over all SNR levels** |
-| ResNet18 trained on all SNR levels (C1b) | **Not run** (config ready; also in the `models` tuning set and the Colab notebook) |
-| Augmentation and hyperparameter tuning (T0–T8, replaces the single A2 run) | **Not run** (configs in `configs/tuning/`, log in [EXPERIMENTS.md](EXPERIMENTS.md)) |
-| Error gallery | **Not run on real predictions** (tool ready: `error-gallery`) |
+| Scratch CNN trained on all SNR levels (C1) | **Run twice; 0.962 validation accuracy on the laptop CPU, 0.966 (macro-F1 0.961) on Colab** |
+| ResNet18 trained on all SNR levels (C1b) | **Run on Colab 2026-12-03: 0.982 validation accuracy, macro-F1 0.979 (95% interval 0.971–0.987)**, 30 errors against 57 for the Colab C1 ([RESULTS.md](RESULTS.md) Table 4) |
+| Augmentation and hyperparameter tuning (T0–T8, replaces the single A2 run) | **Run on Colab 2026-12-03; all 9 finished.** None of the eight changes beat the T0 baseline (macro-F1 0.940; best change T7 0.937). Log in [EXPERIMENTS.md](EXPERIMENTS.md) §3, analysis in RESULTS.md Table 5 |
+| Error gallery | **Made for C1 and C1b** (validation predictions, Colab); `artifacts/figures/errors/`; observations in RESULTS.md. Most errors are missed drones at −30 and −28 dB |
 | Control for the hidden-burst test | **Not run** |
+| Model choice | **Not made.** The team chooses the final models from the validation results, then evaluates them once on the test split (the next step) |
 | Test split | **Untouched** |
-| Main findings so far | At SNR ≥ 0 dB a 39-number brightness baseline separates the classes perfectly; neither network beats it there, and both ignore the drone bursts at high SNR. Trained on clean images only, the pretrained ResNet18 is no better on noisy images than the scratch CNN. Trained on all SNR levels, the scratch CNN reaches 0.962 validation accuracy, beats the like-for-like brightness baseline (0.911), and depends on the drone bursts. See RESULTS.md |
+| Main findings so far | At SNR ≥ 0 dB a 39-number brightness baseline separates the classes perfectly; neither network beats it there, and both ignore the drone bursts at high SNR. Trained on clean images only, the pretrained ResNet18 is no better on noisy images than the scratch CNN. Trained on all SNR levels, the scratch CNN reaches 0.962 validation accuracy (0.966 on Colab), beats the like-for-like brightness baseline (0.911), and depends on the drone bursts. Trained the same way on Colab, the pretrained ResNet18 is better still (macro-F1 0.979 against 0.961, one seed each, intervals barely overlap). No single tuning change helped the scratch CNN at a 6-epoch budget. See RESULTS.md |
 | CI workflow | Written (`.github/workflows/ci.yml`); its result on GitHub has not been checked |
 | Presentation length, grading rubric beyond the assignment steps | UNKNOWN — not in the assignment text we have |
 
@@ -111,12 +112,12 @@ but enough signal to classify; solves a problem someone cares about.
 | 0 | Dataset approved and described (≥100 per class, ~5,000 preferred) | 8,562 drone and 3,942 background source samples; working sample of 10,407 images; professor approved | `docs/DATASET_AUDIT.md`, §4.9 | Done (VERIFIED) |
 | 1 | Split data into train/dev/test | Group-safe frozen split, all SNR copies of a sample in one split ("dev" = our validation split) | `docs/SPLIT_PROTOCOL.md` | Done |
 | 2 | Build the first model from scratch | `ScratchCNN`, runs A1 and C1 | `docs/RESULTS.md` | Done (validation results) |
-| 3 | Build a model from a pre-trained model; estimate a good number of fine-tuning epochs | ImageNet ResNet18, head-only stage then fine-tuning, early stopping on validation; B1 done, C1b on all SNR levels still to run | `docs/RESULTS.md` ("Choosing the fine-tuning length") | B1 done; **C1b not run** |
-| 4a | Tune data transforms/augmentation, log how loss/accuracy changed | `augment` tuning set (crop, time/frequency masking, combined), one logged row per run | `configs/tuning/`, `docs/EXPERIMENTS.md` | Tools and configs ready; **not run** |
-| 4b | Tune training/optimisation hyperparameters, log the effect | `hparams` tuning set (learning rate, weight decay, batch size) | same | Tools and configs ready; **not run** |
-| 4c | Analyse where the model makes errors | Per-SNR and per-family results, hidden-burst test (done for A1, B1, C1); error gallery by SNR and error kind | `docs/RESULTS.md`, `artifacts/figures/errors/` | Partly done; **error gallery not run** |
+| 3 | Build a model from a pre-trained model; estimate a good number of fine-tuning epochs | ImageNet ResNet18, head-only stage then fine-tuning, early stopping on validation; B1 (clean images) and C1b (all SNR levels) | `docs/RESULTS.md` ("Choosing the fine-tuning length", Table 4) | Done (validation results) |
+| 4a | Tune data transforms/augmentation, log how loss/accuracy changed | `augment` tuning set (crop, time/frequency masking, combined), one logged row per run | `configs/tuning/`, `docs/EXPERIMENTS.md`, RESULTS.md Table 5 | Done on Colab (T0–T4): no change beat the baseline |
+| 4b | Tune training/optimisation hyperparameters, log the effect | `hparams` tuning set (learning rate, weight decay, batch size) | same | Done on Colab (T5–T8): no change beat the baseline |
+| 4c | Analyse where the model makes errors | Per-SNR and per-family results, hidden-burst test (done for A1, B1, C1); error gallery by SNR and error kind (C1, C1b) | `docs/RESULTS.md`, `artifacts/figures/errors/` | Done for C1 and C1b; hidden-burst test for C1b and the control **not run** |
 | 5 | Prototype submitted in a form agreed with the instructor | This repository (CLI + configs + docs) and the Colab notebook | repo | Form not yet agreed with the instructor (PENDING) |
-| 6 | Presented in class or as a video, each member presenting a part | Presentation notes; joint ownership so anyone can take any part | `docs/presentation/`, `docs/qa/` | Outline with placeholders |
+| 6 | Presented in class or as a video, each member presenting a part | Presentation notes; joint ownership so anyone can take any part | `docs/presentation/`, `docs/qa/` | Result slides filled from validation runs; test-set slide, demo and speaker split still open |
 
 AI assistance is permitted (Level 5), but every team member must be able to explain the code and the
 choices. That is why the Q&A and presentation documents exist.
@@ -415,9 +416,10 @@ python -m drone_rf.cli error-gallery --run runs/<run> [--name val] [--out artifa
 
 Every command has `--help`. Run on real data so far: `source-info`, `index-labels`, `split`,
 `fetch-regions`, `model-summary`, `baselines`, `train`, `evaluate`, `confound-check`, `compare`,
-`figures` (see RESULTS.md). `tune` has been run on real configs with `--dry-run` only. `tune`,
-`error-gallery`, `infer` and the archive commands (`audit`, `extract`, `md5`) have otherwise only been
-run on synthetic fixtures by the tests.
+`figures` (see RESULTS.md), and, on a Colab GPU on 2026-12-03, `tune` (all of the `models`, `augment`
+and `hparams` sets) and `error-gallery` (C1 and C1b); `figures` was also run on the copied Colab
+metrics for the confusion matrices and SNR plots. `infer` and the archive commands (`audit`,
+`extract`, `md5`) have only been run on synthetic fixtures by the tests.
 
 ### 5.4 Models
 
@@ -491,7 +493,9 @@ docs/           PROJECT_PLAN.md  DOCUMENTATION_GUIDE.md
                 presentation/   slide-by-slide notes
                 DATASET_AUDIT.md  SPLIT_PROTOCOL.md  DOWNLOAD_AND_STORAGE.md
                 CONFOUNDS_AND_LIMITATIONS.md  RESULTS.md  EXPERIMENTS.md
-artifacts/      small generated tables and figures (committed)
+artifacts/      small generated tables and figures (committed); results/ (comparison tables, tuning_log.csv),
+                figures/ (val_*, errors/<run>_val/ galleries), runs_colab/<run>/ (config, meta, epochs,
+                validation metrics and predictions of the Colab runs; no checkpoints)
 data/ runs/ checkpoints/   (git-ignored)
 ```
 
@@ -594,14 +598,14 @@ fixture deliberately includes the awkward cases:
 | A2 | Scratch CNN | same as A1 | one augmentation bundle | `binary_cnn_aug.yaml` | superseded by T1–T4 (clean images leave no room to see an effect) |
 | B1 | Pretrained ResNet18 | same as A1 | head training, then fine-tuning | `resnet18.yaml` | **done** (validation) |
 | C1 | Scratch CNN | all SNR levels | noise robustness | `noise_robustness.yaml` | **done** (validation) |
-| C1b | Pretrained ResNet18 | all SNR levels | noise robustness | `noise_robustness_resnet18.yaml` | not run |
-| T0 | Scratch CNN | all SNR levels | C1's settings, fixed 6-epoch budget, no early stopping | `tuning/t0_baseline.yaml` | not run |
-| T1–T4 | Scratch CNN | all SNR levels | augmentation: crop; masking along x; masking along y; all three | `tuning/t1…t4_*.yaml` (set `augment`) | not run |
-| T5–T8 | Scratch CNN | all SNR levels | learning rate ×⅓ and ×3; weight decay ×100; batch size 64 | `tuning/t5…t8_*.yaml` (set `hparams`) | not run |
-| C2 | Scratch CNN | all SNR levels | the best T1–T8 change, rerun at C1's full 10-epoch budget | to be written after the tuning sets | not run |
+| C1b | Pretrained ResNet18 | all SNR levels | noise robustness | `noise_robustness_resnet18.yaml` | **done** (validation, Colab 2026-12-03) |
+| T0 | Scratch CNN | all SNR levels | C1's settings, fixed 6-epoch budget, no early stopping | `tuning/t0_baseline.yaml` | **done** (Colab) |
+| T1–T4 | Scratch CNN | all SNR levels | augmentation: crop; masking along x; masking along y; all three | `tuning/t1…t4_*.yaml` (set `augment`) | **done** (Colab); none beat T0 |
+| T5–T8 | Scratch CNN | all SNR levels | learning rate ×⅓ and ×3; weight decay ×100; batch size 64 | `tuning/t5…t8_*.yaml` (set `hparams`) | **done** (Colab); none beat T0 |
+| C2 | Scratch CNN | all SNR levels | the best T1–T8 change, rerun at C1's full 10-epoch budget | to be written if wanted | not run; no change beat T0, so it is optional (T7 would be the candidate) |
 
-Priority for what remains: C1b (the comparison of the two required models), then the tuning sets and
-the error gallery, then the hidden-burst control. The A0/A1 results show that high-SNR scores are
+Priority for what remains: choose the final models from the validation results, then the single test
+evaluation; the hidden-burst test for C1b and its control are optional extras. The A0/A1 results show that high-SNR scores are
 saturated by a trivial baseline, so tuning and model comparison use all SNR levels. Every row is
 logged in [EXPERIMENTS.md](EXPERIMENTS.md); the expected run times are there.
 
@@ -640,15 +644,15 @@ No claims of statistical significance from correlated SNR copies. No comparison 
 
 ## 8. Phases and acceptance criteria
 
-| Phase | Work | State on 2026-12-01 |
+| Phase | Work | State on 2026-12-06 |
 |---|---|---|
 | 0 Setup | Repo, plan, docs guide, environment facts, source probe | **Done** |
 | 1 Data metadata | Parsers, synthetic fixtures, TAR/range tools, label index, manifest, audit | **Done**; `DATASET_AUDIT.md` has exact counts |
 | 2 Splits and preprocessing | Group-safe split, image sample, transforms | **Done**: split frozen, 10,407 images on disk, spectrogram augmentations implemented. Preview gallery not made yet |
 | 3 Scratch CNN | Model, dataset, training loop, metrics, A0 and A1 | **Done**: A0 and A1 run, validation results in RESULTS.md |
 | 4 ResNet18 | Pretrained weights verified, two-stage fine-tune, B1 | **Done**: B1 run, validation results in RESULTS.md |
-| 5 Robustness, tuning and analysis | C1, C1b, tuning sets, error gallery, confound analysis, test-set evaluation | C1 done; confound checks and SNR plots done for A1, B1, C1. Tuning runner, error gallery and Colab notebook implemented. C1b, the tuning sets, the error galleries, the hidden-burst control and the test evaluation **not run** |
-| 6 Presentation and release (due 2026-12-15) | Q&A complete, slides built from notes, demo, submission in the agreed form | Q&A drafted (not yet reviewed); presentation is an outline with placeholders |
+| 5 Robustness, tuning and analysis | C1, C1b, tuning sets, error gallery, confound analysis, test-set evaluation | **Mostly done**: C1, C1b, T0–T8 and the error galleries for C1 and C1b run (validation; Colab 2026-12-03); confound checks and SNR plots done for A1, B1, C1. **Not done:** the hidden-burst test for C1b, the hidden-burst control, model choice and the single test-set evaluation |
+| 6 Presentation and release (due 2026-12-15) | Q&A complete, slides built from notes, demo, submission in the agreed form | Q&A updated with the Colab results (not yet reviewed by a second person); presentation notes have the result slides filled from validation runs; test-set numbers, demo and speaker split still open |
 
 The professor has approved the dataset and task (reported by the team on 2026-11-10).
 
@@ -684,7 +688,7 @@ for that. Who presents which section is decided when the slides are built.
 | No CUDA GPU on this machine | Slow training | 224×224 input, subset, Colab or a teammate's GPU |
 | 101 GB download | About 9–10 hours at the measured speed | Label index and partial image sample are done; full download only if the team decides it is needed |
 | Axis orientation and RF parameters not in README | Wrong plot labels or wrong explanations | Read the paper before stating them |
-| Two weeks to the deadline (2026-12-15) with slow CPU training | Not every planned run finishes | Priority order in §7.1; Colab notebook for GPU runs; tuning runs logged one by one so partial sets are still usable |
+| Nine days to the deadline (2026-12-15) | Model choice, test evaluation and slides still to do | The Colab runs finished (all 11 within 30 minutes, 14:18–14:47 UTC in the tuning log); what remains is cheap: choose models, one test evaluation, build slides |
 | Presentation length unknown | Slide count and who presents what | Ask the instructor; keep the notes modular |
 
 ---
@@ -692,18 +696,23 @@ for that. Who presents which section is decided when the slides are built.
 ## 11. Immediate next steps
 
 1. Done: baselines, scratch CNN and pretrained ResNet18 on clean images; scratch CNN on all SNR levels
-   (RESULTS.md). Tuning runner, error gallery and Colab notebook implemented (2026-12-01).
-2. Train the pretrained ResNet18 on all SNR levels (C1b), so the two required models are compared
-   under the condition that matters: `python -m drone_rf.cli tune --set models --skip-existing`
-   (about 2 hours on the laptop CPU, ESTIMATE), or the Colab notebook.
-3. Run the tuning sets (`tune --set augment`, then `tune --set hparams --skip-existing`; about 4 and
-   3.5 hours on the laptop CPU, ESTIMATE). Then rerun the best change at full length as C2.
-4. Make the error galleries for C1, C1b and C2 (`error-gallery`) and use them for the error-analysis
-   slide.
-5. Add the control to the hidden-burst test (paint over same-sized patches away from the bursts).
-6. Choose final models using validation results only; then evaluate them once on the test split.
-7. Fill the presentation placeholders; have every Q&A entry reviewed by someone who did not write it.
-8. Team decisions still open: the submission form to agree with the instructor (repository, notebook
+   (laptop); and on Colab on 2026-12-03 C1, C1b, the tuning sets T0–T8, the A0 baselines and the error
+   galleries for C1 and C1b (RESULTS.md Tables 4–5 and "Error galleries"; EXPERIMENTS.md).
+2. **Choose the final models**, using validation results only (RESULTS.md Table 4: C1b macro-F1 0.979,
+   C1 0.961; none of the tuning changes beat the baseline). The team decides which models go to the
+   test set; since the assignment compares the two required models, reporting both (C1 and C1b as
+   trained on Colab) is one option. Decide before opening the test split, and write the decision in
+   EXPERIMENTS.md.
+3. **Evaluate the chosen models once on the test split** (`evaluate --split test`), the next step after
+   the choice. Report per-SNR results with their denominators and group-bootstrap intervals. Never
+   re-tune afterwards.
+4. Optional, if time allows and only on validation data: a full-length (10 epoch) rerun of T7 as C2,
+   the hidden-burst test for C1b and its control (paint over same-sized patches away from the
+   bursts), a second seed for C1 and C1b to check whether the C1b edge holds, and a look at the
+   missed drones at −30 and −28 dB in the galleries.
+5. Fill the remaining presentation placeholders (test-set results, demo); have every Q&A entry
+   reviewed by someone who did not write it.
+6. Team decisions still open: the submission form to agree with the instructor (repository, notebook
    or both), the presentation length and who presents which section, whether to extend the image
    sample or try a larger input size.
 

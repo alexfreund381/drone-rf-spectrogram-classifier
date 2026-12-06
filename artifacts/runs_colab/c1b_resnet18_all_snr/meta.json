@@ -1,0 +1,42 @@
+{
+  "run_name": "c1b_resnet18_all_snr",
+  "model": {
+    "name": "resnet18",
+    "pretrained": true
+  },
+  "pretrained_weights": "ResNet18_Weights.IMAGENET1K_V1",
+  "parameters": 11177538,
+  "seed": 42,
+  "split_hash": "ddfcbce03785a3af",
+  "git_commit": "de6ba4b789115c3854c7168f51fa41c53d5cd406",
+  "device": "cuda",
+  "hardware": {
+    "processor": "x86_64",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "torch": "2.14.1+cu130",
+    "threads": 1
+  },
+  "train_images": 7195,
+  "train_groups": 449,
+  "train_class_counts": {
+    "background_rf": 2273,
+    "drone_rf": 4922
+  },
+  "val_images": 1671,
+  "val_groups": 98,
+  "train_snr": null,
+  "eval_snr": null,
+  "input_size": 224,
+  "input_mean_std_from_train": [
+    0.6546689238260454,
+    0.10211680181145127
+  ],
+  "augment": {},
+  "epochs_run": 8,
+  "optimizer_steps": 1800,
+  "best_epoch": 7,
+  "best_stage": "full",
+  "best_val_macro_f1": 0.9793791957351585,
+  "wall_seconds": 166.03865480422974,
+  "checkpoint": "runs/c1b_resnet18_all_snr/best.pt"
+}
