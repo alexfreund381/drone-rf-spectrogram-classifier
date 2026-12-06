@@ -165,7 +165,8 @@ def test_repository_experiments_log_accepts_rows(tmp_path):
     assert text.count(LOG_MARKER) == 1 and header in text.split(LOG_MARKER, 1)[1]
     copy = tmp_path / "EXPERIMENTS.md"
     copy.write_text(text, encoding="utf-8")
+    rows_before = len(_md_rows(copy))  # the committed log may already hold real rows
     append_row(copy, None, make_row("augment", "t0_baseline", "crashed", "none", {}, "boom"))
     new = copy.read_text(encoding="utf-8")
     assert new.startswith(text) and new.count(header) == 1
-    assert len(_md_rows(copy)) == 1
+    assert len(_md_rows(copy)) == rows_before + 1

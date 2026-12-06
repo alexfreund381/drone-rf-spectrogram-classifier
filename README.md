@@ -4,14 +4,16 @@ Intro to AI team project: classify grayscale radio-frequency spectrograms as **d
 **Wi-Fi/Bluetooth background only**, using (A) a CNN trained from scratch and (B) an
 ImageNet-pretrained ResNet18, and compare them across signal-to-noise ratios.
 
-> **Status (2026-12-01).** Due **2026-12-15**, presented in class the same day; the whole team owns
-> every part. Run on real images so far (validation split only): the baselines (A0), the scratch CNN
-> and the pretrained ResNet18 trained on clean images (A1, B1), and the scratch CNN trained on all
-> SNR levels (C1, 0.962 validation accuracy). **Not run yet:** the ResNet18 on all SNR levels (C1b),
-> the augmentation and hyperparameter tuning sets, the error galleries, and the single final
-> test-set evaluation. The test split is untouched. Results: [docs/RESULTS.md](docs/RESULTS.md);
-> everything tried: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md). The professor has approved the
-> dataset and task.
+> **Status (2026-12-06).** Due **2026-12-15**, presented in class the same day; the whole team owns
+> every part. Run on real images (validation split only): the baselines (A0), the scratch CNN and the
+> pretrained ResNet18 trained on clean images (A1, B1), and, on a Colab GPU on 2026-12-03, both
+> networks trained on all SNR levels (C1 and C1b), the nine tuning runs (T0–T8) and the error
+> galleries. Headline validation numbers (macro-F1, all 26 noise levels): pretrained ResNet18 **0.979**,
+> scratch CNN **0.961**, brightness baseline 0.898. None of the eight tuning changes beat the T0 baseline
+> (0.940). Most remaining errors of both networks are at −30 and −28 dB. **Not done yet:** choosing the
+> final models, and the single final **test-set evaluation**, which is the next step; the test split is
+> untouched. Results: [docs/RESULTS.md](docs/RESULTS.md); everything tried:
+> [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md). The professor has approved the dataset and task.
 
 This project is about passive RF emissions, not radar. It makes no claim about detecting drones in
 the real world.
@@ -94,15 +96,16 @@ python -m drone_rf.cli figures --runs runs --split val --image-dir data/selected
 
 All of these except `infer` have been run on the real images (see RESULTS.md). Training runs on CPU.
 Measured on the development laptop: about 2.5 minutes per epoch for the scratch CNN on the 1,616
-clean training images (A1), and about 8 minutes per epoch on all 7,195 training images (C1).
+clean training images (A1), and about 8 minutes per epoch on all 7,195 training images (C1). On a
+Colab GPU, C1 took 2.9 minutes in total (`artifacts/results/tuning_log.csv`).
 
 ## Tune and analyse errors
 
 ```
 python -m drone_rf.cli tune --set augment --dry-run          # list the runs and what each changes
-python -m drone_rf.cli tune --set augment                    # T0-T4, about 4 hours on the laptop CPU (ESTIMATE)
-python -m drone_rf.cli tune --set hparams --skip-existing    # T5-T8, about 3.5 hours (ESTIMATE)
-python -m drone_rf.cli tune --set models --skip-existing     # C1b (C1 already done), about 2 hours (ESTIMATE)
+python -m drone_rf.cli tune --set augment                    # T0-T4: 1.7 min each on Colab; about 4 hours on the laptop CPU (ESTIMATE)
+python -m drone_rf.cli tune --set hparams --skip-existing    # T5-T8: about 3.5 hours on the laptop CPU (ESTIMATE)
+python -m drone_rf.cli tune --set models --skip-existing     # C1 and C1b: 2.9 and 2.8 min on Colab; C1b about 2 hours on the laptop (ESTIMATE)
 python -m drone_rf.cli error-gallery --run runs/c1_scratch_cnn_all_snr
 ```
 
@@ -110,14 +113,17 @@ python -m drone_rf.cli error-gallery --run runs/c1_scratch_cnn_all_snr
 interrupted) to [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) and `artifacts/results/tuning_log.csv`.
 `error-gallery` writes the misclassified validation images, grouped by SNR level, with counts, to
 `artifacts/figures/errors/<run>_val/index.md`. Both use the validation split only. Run them from
-the repository root. These two commands are tested on synthetic fixtures; they have not been run on
-the real images yet.
+the repository root. Both were run on the real validation images on Colab on 2026-12-03. The Colab
+runs' metrics, tuning log and galleries are committed in `artifacts/` (no checkpoints): the comparison
+table `artifacts/results/compare_val_colab.md`, the per-run files `artifacts/runs_colab/<run>/`, and the
+galleries `artifacts/figures/errors/<run>_val/index.md`.
 
 **No suitable laptop or no time?** Open
 [notebooks/train_on_colab.ipynb](notebooks/train_on_colab.ipynb) in Google Colab with a GPU runtime
 and choose *Run all*. It rebuilds the data on Colab's disk, checks the split fingerprint, runs C1,
 C1b and both tuning sets, keeps each finished run on your Google Drive, and draws the error
-galleries. Compare Colab runs with Colab runs: GPU and CPU numbers differ slightly.
+galleries. Compare Colab runs with Colab runs: GPU and CPU numbers differ slightly (the same C1
+settings scored 0.962 accuracy on the laptop and 0.966 on Colab).
 
 All commands: `python -m drone_rf.cli --help`.
 

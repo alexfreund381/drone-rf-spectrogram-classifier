@@ -102,7 +102,7 @@ python -m drone_rf.cli train --config configs/noise_robustness.yaml
 | `binary_cnn_aug.yaml` | A2 | A1 plus one augmentation bundle |
 | `resnet18.yaml` | B1 | Pretrained ResNet18, same data as A1 |
 | `noise_robustness.yaml` | C1 | Scratch CNN trained on all SNR levels |
-| `noise_robustness_resnet18.yaml` | C1b | Pretrained ResNet18 trained on all SNR levels |
+| `noise_robustness_resnet18.yaml` | C1b | Pretrained ResNet18 trained on all SNR levels (run on Colab 2026-12-03: 0.982 validation accuracy, 8 epochs, best epoch 7; RESULTS.md Table 4) |
 | `smoke.yaml` | — | SYNTHETIC fixture run |
 | `tuning/t0_baseline.yaml` … `t8_batch_64.yaml` | T0–T8 | Tuning sets; see [tuning.md](tuning.md) and EXPERIMENTS.md |
 
@@ -153,7 +153,13 @@ python -m drone_rf.cli train --config configs/noise_robustness.yaml
 
 ## Known limitations
 
-- CPU-only on the development machine; large sweeps are impractical there.
+- CPU-only on the development machine; large sweeps are impractical there. The Colab GPU runs of
+  2026-12-03 (C1, C1b, T0–T8) each took 1.6–2.9 minutes (`artifacts/results/tuning_log.csv`), against
+  hours on the laptop CPU. Compare Colab runs with Colab runs: the same C1 configuration scored 0.962
+  accuracy on the laptop and 0.966 on Colab.
 - Images are preloaded into RAM: about 50 KB per image at 224×224.
 - The comparison "scratch CNN vs pretrained ResNet18" changes architecture and initialization
-  together. A ResNet18 with random weights (`pretrained: false`) would separate the two.
+  together (and, in C1 against C1b, the training schedule: 10 epochs with a cosine schedule against 2
+  head epochs plus fine-tuning at a lower rate). A ResNet18 with random weights (`pretrained: false`)
+  would separate architecture from pretraining. The measured C1b advantage (RESULTS.md Table 4) is one
+  seed each and its interval barely overlaps C1's.

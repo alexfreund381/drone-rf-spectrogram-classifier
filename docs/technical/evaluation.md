@@ -82,7 +82,26 @@ python -m drone_rf.cli error-gallery --run runs/c1_scratch_cnn_all_snr
 python -m drone_rf.cli error-gallery --run runs/a1_scratch_cnn --name val_all_snr
 ```
 
-`error-gallery` has only been run on synthetic fixtures so far. On a fixture run it printed (trimmed):
+`error-gallery` ran on the real Colab validation predictions of C1 and C1b on 2026-12-03 (outputs in
+`artifacts/figures/errors/<run>_val/`). For C1b it printed (trimmed; the `out_dir` line is a Colab
+Drive path and is omitted):
+
+```
+{
+  "title": "c1b_resnet18_all_snr",
+  "n_images": 1671,
+  "errors": 30,
+  "false_alarm": 8,
+  "missed_drone": 22,
+  "snr_figures": 9,
+  "images_missing_on_disk": 0
+}
+```
+
+For C1 the same fields are 57 errors, 18 false alarms, 39 missed drones and 18 SNR figures
+(`summary.json` in each folder). Each folder also has `error_counts.csv` (one row per SNR level) and
+`errors.csv` (each error with source sample, group, SNR, error kind and score), which is where the
+observations in RESULTS.md come from. On a fixture run it printed (trimmed):
 
 ```
 {
@@ -96,7 +115,11 @@ python -m drone_rf.cli error-gallery --run runs/a1_scratch_cnn --name val_all_sn
 }
 ```
 
-(SYNTHETIC: proves the command runs, says nothing about the models.)
+(The fixture output above is SYNTHETIC: it proves the command runs, says nothing about the models. The
+C1 and C1b output is real validation data.) The confusion matrices, curves and SNR plots for the Colab
+runs were made by `figures` from the copied `metrics_val.json` and `predictions_val.csv` files and are in
+`artifacts/figures/val_all_snr_colab/`; the overlaid SNR lines hide A0 brightness behind A0 majority
+(identical accuracy at most levels).
 
 ## Design decisions
 
@@ -127,6 +150,9 @@ python -m drone_rf.cli error-gallery --run runs/a1_scratch_cnn --name val_all_sn
 
 - Group-level results depend on which SNR levels are present for each group.
 - With few groups per tag in a split, per-tag numbers are noisy.
-- No calibration analysis yet.
+- No calibration analysis yet. The galleries show that C1b's errors carry more extreme scores than
+  C1's (RESULTS.md); we have not checked whether either model's scores mean what they say.
+- Gallery observations are counts and scores only. Nobody has yet compared the drawn images with the
+  automatic boxes to explain *why* a drone was missed.
 - The error gallery shows images resized for display; a burst that is thin at 640×640 may be hard to
   see. Its titles show the source sample ID, so the original file can be opened.

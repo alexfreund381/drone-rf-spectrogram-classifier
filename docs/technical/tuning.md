@@ -81,16 +81,21 @@ python -m drone_rf.cli tune --set hparams --skip-existing
 python -m drone_rf.cli tune --set models --skip-existing
 ```
 
-Expected times (ESTIMATE from measured epoch times in RESULTS.md): about 50 minutes per tuning run,
-about 4 hours for `augment`, about 3.5 hours for the rest of `hparams`, about 2 hours for C1b.
-If a run is interrupted, start the same command again with `--skip-existing`.
+Expected laptop times (ESTIMATE from measured epoch times in RESULTS.md, not checked on the laptop):
+about 50 minutes per tuning run, about 4 hours for `augment`, about 3.5 hours for the rest of
+`hparams`, about 2 hours for C1b. If a run is interrupted, start the same command again with
+`--skip-existing`.
 
 **On Colab:** open `notebooks/train_on_colab.ipynb`, choose a GPU runtime and *Run all*. The notebook
 rebuilds the data on Colab's local disk (Route 1 and 2 of DOWNLOAD_AND_STORAGE.md), stops if the split
 fingerprint is not `ddfcbce03785a3af`, runs the baselines, the `models`, `augment` and `hparams` sets
 with `--skip-existing --copy-to <Drive>/runs`, a comparison table, and the error galleries. Its
-markdown cells explain each step. It has not been executed yet (it was checked statically: valid
-JSON, cleared outputs, every CLI command and option exists).
+markdown cells explain each step. It was run on a Colab GPU on 2026-12-03 (commit `de6ba4b`): all 11 runs
+finished and the two galleries were drawn. Measured (`artifacts/results/tuning_log.csv`): 1.6–1.8
+minutes per 6-epoch tuning run, 2.9 minutes for C1 and 2.8 for C1b. The results are in
+[../RESULTS.md](../RESULTS.md) Tables 4–5 and the rows are in [../EXPERIMENTS.md](../EXPERIMENTS.md) §3.
+The per-run files (no checkpoints) were copied into `artifacts/runs_colab/<run>/`.
+The notebook itself is still committed with outputs cleared and checked statically.
 
 ## Design decisions
 
@@ -137,4 +142,11 @@ JSON, cleared outputs, every CLI command and option exists).
   another seed before relying on it.
 - Six epochs may favour settings that learn fast (a higher learning rate) over settings that end up
   better.
-- The notebook has not been run on Colab yet; Colab's speed and session limits are UNKNOWN.
+- Colab's session limits are UNKNOWN beyond the one session of 2026-12-03, which ran all 11 runs, plus
+  the baselines and the galleries, without interruption.
+- The row's commit column (`de6ba4b`) is the commit the notebook checked out, which is the repository
+  state after PR #1. The Colab rows and the earlier laptop runs were made on different machines, so
+  they are not compared with each other except where RESULTS.md says so.
+- The result of the real tuning sets (RESULTS.md Table 5): none of the eight single changes beat the T0
+  baseline. That is a result about a 6-epoch screening budget and one seed, not a finding that
+  augmentation never helps.

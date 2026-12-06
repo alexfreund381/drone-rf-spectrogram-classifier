@@ -91,6 +91,11 @@ What each test proves, in one line each.
   `pytest tests/test_notebook.py` after editing it: the test checks that every CLI command and option
   the notebook calls still exists. Runs made on Colab are compared only with other Colab runs, and
   the row's *Device* column says where a run was made.
+- **Results from a run made elsewhere (Colab, a teammate's machine) are copied into `artifacts/`.**
+  `runs/` is git-ignored, so copy the small files only: `artifacts/results/` (comparison table,
+  `tuning_log.csv`), `artifacts/runs_colab/<run>/` (config, `meta.json`, `epochs.jsonl`,
+  `metrics_val.json`, `predictions_val.csv`) and `artifacts/figures/errors/` (galleries). Never copy
+  `best.pt` or any other checkpoint. Every number in RESULTS.md then traces to a committed file.
 
 ---
 
