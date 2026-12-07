@@ -705,3 +705,38 @@ and the data must be downloaded again each session (about 3.5 GB); the laptop al
 the earlier runs.
 
 *Status: draft · Evidence: VERIFIED (C1 on both machines, `docs/RESULTS.md` Tables 3 and 4); the notebook was run on 2026-12-03*
+
+### Q: Why is the test split used only once, and what stops us from using it twice?
+
+**Short answer:** The test split is our one honest estimate of how the models do on recordings they
+never influenced. Every time we look at it and change something, it stops being honest, so we look
+once, after all choices are made.
+
+**Explanation:** Validation images are for choosing: which model, which epoch, which settings. Because
+we chose using them, validation scores are a little optimistic. The test images are a different set of
+recordings that played no part in any choice. If we evaluated, saw a disappointing number, and then
+retrained or picked a different model, we would be choosing with the test images too, and the number we
+finally report would be as optimistic as a validation score while looking like a test score. So the
+rules are: (1) decide which models go to the test split, from validation numbers only, and write that
+down first; (2) evaluate each chosen model once; (3) report what comes out, whatever it is.
+
+**In our project:** The Colab notebook's last section (6, "TEST SPLIT") enforces the order. It stops
+unless `docs/EXPERIMENTS.md` section 2b says `Status: RECORDED` with exactly the runs the notebook
+will evaluate, and unless you switch it on by hand (`CONFIRM_TEST_SPLIT_IS_USED_ONCE = True`). It
+refuses to evaluate a run that already has a test evaluation, and the command (`evaluate --split
+test`) writes a line to `test_evaluations.log` in the run folder so the count of evaluations can be
+checked. Results are overall and per noise level, always with the number of images behind them, and
+overall they carry 95% intervals from resampling source groups, not images.
+
+**What this does not guarantee:** These are guards against accidents, not against a determined
+person: someone could edit the notebook or run the command by hand. The real protection is that the
+team agrees not to. And a test number is still one measurement on one split of one dataset: it does
+not show that the models work on real-world drone detection. The test cell has so far only been run
+on synthetic fixtures, so there are no test results yet.
+
+**Follow-up you might get:** *What if the test result is worse than validation?* We report it as it
+is and say what that suggests (some optimism in validation, or just a small split: 98 groups).
+*Why report both models?* The assignment compares the scratch CNN and the pretrained ResNet18; the
+choice from validation is "both required models", so both go to the test split.
+
+*Status: draft · Evidence: the guards are verified by tests on SYNTHETIC fixtures; no test-split result exists*
