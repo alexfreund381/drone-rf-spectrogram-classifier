@@ -3,7 +3,7 @@
 **Working title:** Drone Radio-Frequency Signal Classification from Spectrograms Using Convolutional Neural Networks
 **Course:** Intro to AI main project (computer vision / CNN option, team of 3–4)
 **Due:** 2026-12-15, presented in class (or as a recorded video) the same day
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-07
 
 This is the single document every team member should read first. It covers what we are building, the
 dataset, the software architecture, the testing strategy, the experiments, and what is left to do.
@@ -67,7 +67,7 @@ seven-class variant. These never replace the binary deliverable.
 
 ---
 
-## 2. Current status (2026-12-06)
+## 2. Current status (2026-12-07)
 
 State of `main` after PR #1 (commit `de6ba4b`) plus the Colab results of 2026-12-03 (this update).
 
@@ -90,8 +90,9 @@ State of `main` after PR #1 (commit `de6ba4b`) plus the Colab results of 2026-12
 | Augmentation and hyperparameter tuning (T0–T8, replaces the single A2 run) | **Run on Colab 2026-12-03; all 9 finished.** None of the eight changes beat the T0 baseline (macro-F1 0.940; best change T7 0.937). Log in [EXPERIMENTS.md](EXPERIMENTS.md) §3, analysis in RESULTS.md Table 5 |
 | Error gallery | **Made for C1 and C1b** (validation predictions, Colab); `artifacts/figures/errors/`; observations in RESULTS.md. Most errors are missed drones at −30 and −28 dB |
 | Control for the hidden-burst test | **Not run** |
-| Model choice | **Not made.** The team chooses the final models from the validation results, then evaluates them once on the test split (the next step) |
-| Test split | **Untouched** |
+| Model choice | **Not made (PENDING).** The team chooses the final models from the validation results and writes the choice in [EXPERIMENTS.md](EXPERIMENTS.md) §2b; the obvious option is both required models, C1 and C1b |
+| Test-set evaluation cell | **Implemented 2026-12-07, not run.** Section 6 of the Colab notebook plus `final_eval.py`; it refuses to run until EXPERIMENTS.md §2b says `Status: RECORDED` with exactly the runs it will evaluate. Proven only with synthetic fixtures and static notebook tests (SYNTHETIC) |
+| Test split | **Untouched.** No test number exists; slides and RESULTS.md carry placeholders |
 | Main findings so far | At SNR ≥ 0 dB a 39-number brightness baseline separates the classes perfectly; neither network beats it there, and both ignore the drone bursts at high SNR. Trained on clean images only, the pretrained ResNet18 is no better on noisy images than the scratch CNN. Trained on all SNR levels, the scratch CNN reaches 0.962 validation accuracy (0.966 on Colab), beats the like-for-like brightness baseline (0.911), and depends on the drone bursts. Trained the same way on Colab, the pretrained ResNet18 is better still (macro-F1 0.979 against 0.961, one seed each, intervals barely overlap). No single tuning change helped the scratch CNN at a 6-epoch budget. See RESULTS.md |
 | CI workflow | Written (`.github/workflows/ci.yml`); its result on GitHub has not been checked |
 | Presentation length, grading rubric beyond the assignment steps | UNKNOWN — not in the assignment text we have |
@@ -370,6 +371,7 @@ flowchart TD
 | `models.py` | `ScratchCNN`, `build_resnet18(pretrained=…)`, parameter counting | config → `nn.Module` |
 | `tuning.py` | Run a named set of configs in sequence; one logged row per run (finished / crashed / interrupted) | `configs/tuning/sets.yaml` → `docs/EXPERIMENTS.md` rows |
 | `error_gallery.py` | Misclassified validation images grouped by SNR level and error kind, with counts | `predictions_val.csv` → `artifacts/figures/errors/` |
+| `final_eval.py` | Guards and tables for the one test evaluation: the choice must be recorded in EXPERIMENTS.md, a run is never evaluated twice, overall and per-SNR tables with denominators | `docs/EXPERIMENTS.md`, `metrics_test.json` → tables |
 | `baselines.py` | Majority class; energy/brightness features + logistic regression | images → predictions |
 | `train.py` | Train/validate loop, early stopping, checkpoints with metadata | config → run directory |
 | `evaluate.py` | Metrics, confusion matrix, per-SNR and per-family slices, group aggregation, group bootstrap | checkpoint + split → metrics JSON |
@@ -379,7 +381,7 @@ flowchart TD
 | `infer.py` | Predict one prepared spectrogram | image + checkpoint → class scores |
 | `cli.py` | One entry point for everything | subcommands below |
 
-`synthetic.py`, `baselines.py`, `confounds.py`, `tuning.py` and `error_gallery.py` are additions to the
+`synthetic.py`, `baselines.py`, `confounds.py`, `tuning.py`, `error_gallery.py` and `final_eval.py` are additions to the
 originally suggested tree, and `cli_train.py` holds the training-related subcommands so `cli.py` stays
 readable.
 
@@ -559,7 +561,8 @@ fixture deliberately includes the awkward cases:
 | `test_augment.py` | Each augmentation keeps shape, range and label; masks are whole bands within bounds; the crop does not wrap around; flips/colour jitter cannot be configured; validation images are never augmented; every tuning config loads and changes one thing |
 | `test_tuning.py` | One logged row per run with the right config diff and numbers from the run's own files; a crash is logged and the set continues; an interrupt is logged and stops the set; `--skip-existing` and `--copy-to`; the committed EXPERIMENTS.md accepts rows |
 | `test_error_gallery.py` | Picks exactly the misclassified rows; counts per SNR add up to the confusion matrix; files and index written; test-split predictions refused |
-| `test_notebook.py` | The Colab notebook is valid JSON with cleared outputs; every CLI command and option it calls exists; it checks the frozen split hash and never names the test split |
+| `test_notebook.py` | The Colab notebook is valid JSON with cleared outputs; every CLI command and option it calls exists; it checks the frozen split hash; the test split is named only in the marked section 6, which has a safety switch, an explicit run list, the recorded-choice guard, and one `evaluate --split test` call |
+| `test_final_eval.py` | The committed EXPERIMENTS.md is PENDING so the guard refuses; the guard needs `RECORDED` and exactly the notebook's run list; a fixture run is evaluated once on its test split with `--all-snr`, its per-SNR denominators add up, a second evaluation is refused (SYNTHETIC data) |
 
 ### 6.5 Real-data acceptance checks (run when the data arrives)
 
@@ -698,14 +701,19 @@ for that. Who presents which section is decided when the slides are built.
 1. Done: baselines, scratch CNN and pretrained ResNet18 on clean images; scratch CNN on all SNR levels
    (laptop); and on Colab on 2026-12-03 C1, C1b, the tuning sets T0–T8, the A0 baselines and the error
    galleries for C1 and C1b (RESULTS.md Tables 4–5 and "Error galleries"; EXPERIMENTS.md).
-2. **Choose the final models**, using validation results only (RESULTS.md Table 4: C1b macro-F1 0.979,
-   C1 0.961; none of the tuning changes beat the baseline). The team decides which models go to the
-   test set; since the assignment compares the two required models, reporting both (C1 and C1b as
-   trained on Colab) is one option. Decide before opening the test split, and write the decision in
-   EXPERIMENTS.md.
-3. **Evaluate the chosen models once on the test split** (`evaluate --split test`), the next step after
-   the choice. Report per-SNR results with their denominators and group-bootstrap intervals. Never
-   re-tune afterwards.
+2. **Choose the final models (PENDING, team decision)**, using validation results only (RESULTS.md
+   Table 4: C1b macro-F1 0.979, C1 0.961; none of the tuning changes beat the baseline). Since the
+   assignment compares the two required models, reporting both (C1 and C1b as trained on Colab) is the
+   obvious option. Decide before opening the test split, and write the decision in the marked block of
+   [EXPERIMENTS.md](EXPERIMENTS.md) §2b (set `Status: RECORDED`, list the runs, merge to `main`).
+3. **Evaluate the chosen models once on the test split** (**cell ready, not yet run**): open
+   `notebooks/train_on_colab.ipynb`, run sections 1–3 (data and split check; no retraining, the
+   checkpoints are on Drive), then section 6. It stops unless step 2 is recorded and
+   `CONFIRM_TEST_SPLIT_IS_USED_ONCE` is set to `True`; it runs `evaluate --split test --all-snr` for each
+   chosen run, and prints overall and per-SNR tables with denominators and group-bootstrap intervals.
+   Bring `metrics_test.json`, `predictions_test.csv`, `test_evaluations.log` and the two CSVs per run back
+   in a pull request; the results go into RESULTS.md and the presentation's slide 13/17 placeholders.
+   Never re-tune afterwards.
 4. Optional, if time allows and only on validation data: a full-length (10 epoch) rerun of T7 as C2,
    the hidden-burst test for C1b and its control (paint over same-sized patches away from the
    bursts), a second seed for C1 and C1b to check whether the C1b edge holds, and a look at the

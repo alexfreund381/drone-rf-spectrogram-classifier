@@ -11,8 +11,9 @@ ImageNet-pretrained ResNet18, and compare them across signal-to-noise ratios.
 > galleries. Headline validation numbers (macro-F1, all 26 noise levels): pretrained ResNet18 **0.979**,
 > scratch CNN **0.961**, brightness baseline 0.898. None of the eight tuning changes beat the T0 baseline
 > (0.940). Most remaining errors of both networks are at −30 and −28 dB. **Not done yet:** choosing the
-> final models, and the single final **test-set evaluation**, which is the next step; the test split is
-> untouched. Results: [docs/RESULTS.md](docs/RESULTS.md); everything tried:
+> final models ([docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) §2b records the choice), and the single final
+> **test-set evaluation**. Its Colab cell is ready (section 6 of the notebook) but refuses to run until
+> the choice is recorded; the test split is untouched. Results: [docs/RESULTS.md](docs/RESULTS.md); everything tried:
 > [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md). The professor has approved the dataset and task.
 
 This project is about passive RF emissions, not radar. It makes no claim about detecting drones in
@@ -120,10 +121,19 @@ galleries `artifacts/figures/errors/<run>_val/index.md`.
 
 **No suitable laptop or no time?** Open
 [notebooks/train_on_colab.ipynb](notebooks/train_on_colab.ipynb) in Google Colab with a GPU runtime
-and choose *Run all*. It rebuilds the data on Colab's disk, checks the split fingerprint, runs C1,
+and choose *Run all* (it stops on purpose at the last section, see below). It rebuilds the data on Colab's disk, checks the split fingerprint, runs C1,
 C1b and both tuning sets, keeps each finished run on your Google Drive, and draws the error
 galleries. Compare Colab runs with Colab runs: GPU and CPU numbers differ slightly (the same C1
 settings scored 0.962 accuracy on the laptop and 0.966 on Colab).
+
+**The final test-set evaluation (do this once, after the choice is recorded).** The notebook's last
+section (6, "TEST SPLIT") evaluates the chosen runs once on the held-out test split. Before you run it:
+(1) the team picks the final models from validation results only and one person records the choice in
+`docs/EXPERIMENTS.md` §2b (`Status: RECORDED`, run names) in a pull request that is merged to `main`;
+(2) in Colab run sections 1–3 (mounts Drive, rebuilds the data, checks the split fingerprint; nothing is
+retrained because the checkpoints are on Drive); (3) in section 6 change
+`CONFIRM_TEST_SPLIT_IS_USED_ONCE` to `True` and run it. It prints overall and per-SNR tables with
+denominators and saves everything next to the runs on Drive. Never re-tune afterwards.
 
 All commands: `python -m drone_rf.cli --help`.
 

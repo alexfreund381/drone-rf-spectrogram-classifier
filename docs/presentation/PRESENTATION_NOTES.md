@@ -294,7 +294,11 @@ validation numbers; the test-set numbers come after the team chooses the final m
 **Visual:** `artifacts/figures/val_all_snr_colab/snr_accuracy_val.png` (accuracy at each noise level
 for all models; in this plot the brightness baseline is hidden behind the majority line, so leave it
 out of the legend or say so) and the table above from `artifacts/results/compare_val_colab.csv`.
-Test-set column: `PLACEHOLDER — test split not evaluated yet`.
+Test-set column: `PLACEHOLDER — test split not evaluated yet`. (The cell that produces it is ready:
+section 6 of the Colab notebook, described in `docs/technical/evaluation.md`; it fills the table with the
+overall and per-SNR test numbers of the chosen runs once the team has recorded its choice. Do not fill in
+a number before then; a per-SNR test line would also belong on slide 15 as a second line next to the
+validation line, labelled "test".)
 
 **Say (speaker notes):** We trained both of our models on images at all noise levels and tested them on
 validation images at all noise levels. The pretrained ResNet18 got 98.2% right and the scratch CNN

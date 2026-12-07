@@ -32,6 +32,25 @@ def _cli_calls(nb):
     return calls
 
 
+TEST_HEADING = "## 6. TEST SPLIT"
+
+
+def _cells_before_test_section(nb):
+    cells = nb["cells"]
+    start = next(
+        i for i, c in enumerate(cells) if c["cell_type"] == "markdown" and "".join(c["source"]).startswith(TEST_HEADING)
+    )
+    return cells[:start]
+
+
+def _test_section_code(nb):
+    cells = nb["cells"]
+    start = len(_cells_before_test_section(nb))
+    return [
+        "".join(c["source"]) for c in cells[start:] if c["cell_type"] == "code"
+    ]
+
+
 def _subcommands():
     parser = build_parser()
     action = next(a for a in parser._actions if a.__class__.__name__ == "_SubParsersAction")
@@ -48,7 +67,8 @@ def test_notebook_is_valid_and_outputs_are_cleared(notebook):
 def test_every_cli_command_and_option_exists(notebook):
     calls = _cli_calls(notebook)
     commands = {c for c, _ in calls}
-    assert {"index-labels", "split", "fetch-regions", "baselines", "tune", "compare", "error-gallery"} <= commands
+    needed = {"index-labels", "split", "fetch-regions", "baselines", "tune", "compare", "error-gallery", "evaluate"}
+    assert needed <= commands
     subcommands = _subcommands()
     for command, options in calls:
         assert command in subcommands, command
@@ -60,8 +80,9 @@ def test_notebook_follows_the_project_rules(notebook):
     code = "\n".join(_code_cells(notebook))
     assert '"ddfcbce03785a3af"' in code and "raise RuntimeError" in code  # stops on a wrong split
     assert '"--seed", "42", "--block-size", "20"' in code
-    # no command in the notebook names the test split
-    assert '"--split", "test"' not in code and "split test" not in code
+    # the test split is named only in the marked test section (see test_test_section_*), never earlier
+    before_test_section = "\n".join(_code_cells({"cells": _cells_before_test_section(notebook)}))
+    assert '"--split", "test"' not in before_test_section and "split test" not in before_test_section
     assert "!python" not in code  # failures must stop the notebook, so commands go through cli()
 
 
@@ -72,3 +93,32 @@ def test_tune_sets_named_in_notebook_exist(notebook):
     code = "\n".join(_code_cells(notebook))
     for name in ("models", "augment", "hparams"):
         assert f'"--set", "{name}"' in code and name in sets
+
+
+def test_test_section_is_marked_guarded_and_evaluates_once(notebook):
+    """The test-set section must warn, stop unless the choice is recorded, and use only the existing path."""
+    section_md = next(
+        "".join(c["source"]) for c in notebook["cells"]
+        if c["cell_type"] == "markdown" and "".join(c["source"]).startswith(TEST_HEADING)
+    )
+    assert "ONCE" in section_md.upper() and "re-tuned" in section_md and "EXPERIMENTS.md" in section_md
+    cells = _test_section_code(notebook)
+    assert len(cells) == 3
+    settings, evaluation, tables = cells
+    # one explicit list of chosen runs, defaulting to both required models, and a manual safety switch
+    assert 'CHOSEN_RUNS = ["c1_scratch_cnn_all_snr", "c1b_resnet18_all_snr"]' in settings
+    assert "CONFIRM_TEST_SPLIT_IS_USED_ONCE = False" in settings
+    # guards come before anything touches the test split, and the settings cell raises if the switch is off
+    assert settings.index("if not CONFIRM_TEST_SPLIT_IS_USED_ONCE") < settings.index("require_final_choice(")
+    assert "FROZEN_SPLIT_HASH" in settings and "best.pt" in settings
+    # the evaluation cell uses the existing evaluate command with --split test, once per run, skipping finished runs
+    assert evaluation.count('"--split", "test"') == 1 and "already_evaluated" in evaluation
+    assert evaluation.index("require_not_yet_evaluated") < evaluation.index('cli("evaluate"')
+    assert "summarize_test" in tables
+    # nothing in the test section trains, tunes or builds galleries
+    joined = "\n".join(cells)
+    for forbidden in ('cli("tune"', 'cli("error-gallery"', 'cli("baselines"', 'cli("split"'):
+        assert forbidden not in joined
+    # the test cell must be the last section's code: no later cell may use the test split
+    after = notebook["cells"][len(_cells_before_test_section(notebook)) + 1 :]
+    assert all(c["cell_type"] == "markdown" or "".join(c["source"]) in cells for c in after)

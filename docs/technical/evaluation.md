@@ -1,7 +1,7 @@
 # Evaluation, comparison and figures
 
-**Code:** `src/drone_rf/{evaluate,experiments,visualization,infer,error_gallery}.py`
-**Tests:** `tests/test_evaluation.py`, `tests/test_train_smoke.py`, `tests/test_error_gallery.py`
+**Code:** `src/drone_rf/{evaluate,experiments,visualization,infer,error_gallery,final_eval}.py`
+**Tests:** `tests/test_evaluation.py`, `tests/test_train_smoke.py`, `tests/test_error_gallery.py`, `tests/test_final_eval.py`, `tests/test_notebook.py`
 **Owner:** whole team (joint ownership)
 
 ## Purpose
@@ -70,6 +70,36 @@ used to look at test images.
 
 **Test-set discipline.** `evaluate --split test` appends a line to `test_evaluations.log` in the run
 directory, and refuses to run if the splits file hash differs from the checkpoint's.
+
+**The final test evaluation on Colab (`final_eval.py` and section 6 of `notebooks/train_on_colab.ipynb`).**
+`evaluate` alone does not stop anyone from running the test split twice or before the models are chosen,
+so the notebook's test section adds the missing guards. It does not compute any metric itself; the
+numbers come from the same `evaluate_checkpoint` / `full_report` code as the validation tables.
+1. `CHOSEN_RUNS` is one explicit list at the top (default C1 and C1b). A switch,
+   `CONFIRM_TEST_SPLIT_IS_USED_ONCE`, is `False` in the committed notebook, so "Run all" stops there.
+2. `require_final_choice` reads the block between the `final-model-choice` markers of
+   `docs/EXPERIMENTS.md` §2b. It raises unless `Status:` is `RECORDED` and `Chosen runs:` equals
+   `CHOSEN_RUNS` (as a set). The committed file says `PENDING`, so a fresh clone cannot evaluate. The
+   file is the one in the Colab clone, so the recorded choice must be merged to `BRANCH` first.
+3. The notebook rechecks the frozen split fingerprint (`ddfcbce03785a3af`) and that each run's
+   `best.pt` is on Drive; `evaluate_checkpoint` additionally refuses if the split file differs from the one
+   the checkpoint was trained with.
+4. For each run: if `test_evaluations.log` and `metrics_test.json` already exist (an earlier session), it is
+   skipped; if only one of them exists (a crash in between), `require_not_yet_evaluated` stops the
+   notebook for a human decision; otherwise it runs
+   `evaluate --checkpoint <Drive run>/best.pt --split test --all-snr --n-boot 1000`. `--all-snr` is
+   needed because the per-SNR results over all 26 levels are the point of the evaluation.
+5. `summarize_test` reads `metrics_test.json` and returns an overall table (image level and group level;
+   `n`, class supports, TP/FP/FN/TN, the metrics, and 95% group-bootstrap intervals for accuracy,
+   macro-F1, drone recall and false-positive rate) and a per-SNR table (`n`, supports, TP/FP/FN/TN and the
+   metrics for each level). Per-SNR rows have **no** intervals: each level has few groups and the
+   validation tables do not give them either. The CSVs are saved in `DRIVE_DIR/results/test/`; the JSON,
+   the predictions and the log stay in the Drive run folder.
+
+What this does not do: it cannot stop someone from editing the notebook, the markdown block or the log
+file, or from re-running by hand with the CLI. It is a guard against accidents, and the real protection
+is the team agreement that nothing is re-tuned after the test numbers appear. The test code path was only
+run on SYNTHETIC fixtures (`tests/test_final_eval.py`); there are no real test numbers yet.
 
 ## How to run it
 
@@ -145,6 +175,11 @@ runs were made by `figures` from the copied `metrics_val.json` and `predictions_
 - Error gallery: picks exactly the misclassified rows and labels the error kind correctly; per-SNR
   counts add up to the totals and match FP/FN; one figure per SNR level with errors and none for
   levels without; test-split predictions refused; the CLI works on a trained fixture run.
+- Final test evaluation (`test_final_eval.py`, `test_notebook.py`, SYNTHETIC data): the committed
+  EXPERIMENTS.md is PENDING and is refused; only `RECORDED` with exactly the notebook's runs passes; a
+  fixture run is evaluated on its test split with `--all-snr`, its per-SNR `n` add up to the image total and
+  to the class supports, and a second evaluation is refused; the notebook names the test split only in
+  its marked last section, behind the switch and the guard.
 
 ## Known limitations
 
