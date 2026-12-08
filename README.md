@@ -10,10 +10,10 @@ ImageNet-pretrained ResNet18, and compare them across signal-to-noise ratios.
 > networks trained on all SNR levels (C1 and C1b), the nine tuning runs (T0–T8) and the error
 > galleries. Headline validation numbers (macro-F1, all 26 noise levels): pretrained ResNet18 **0.979**,
 > scratch CNN **0.961**, brightness baseline 0.898. None of the eight tuning changes beat the T0 baseline
-> (0.940). Most remaining errors of both networks are at −30 and −28 dB. **Not done yet:** choosing the
-> final models ([docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) §2b records the choice), and the single final
-> **test-set evaluation**. Its Colab cell is ready (section 6 of the notebook) but refuses to run until
-> the choice is recorded; the test split is untouched. Results: [docs/RESULTS.md](docs/RESULTS.md); everything tried:
+> (0.940). Most remaining errors of both networks are at −30 and −28 dB. The final models (C1 and C1b) were chosen on
+> 2026-12-08 ([docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) §2b). **Not done yet:** the single final
+> **test-set evaluation**. Its Colab cell is ready (section 6 of the notebook) and refuses to run unless
+> the choice is recorded on `main`; the test split is untouched. Results: [docs/RESULTS.md](docs/RESULTS.md); everything tried:
 > [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md). The professor has approved the dataset and task.
 
 This project is about passive RF emissions, not radar. It makes no claim about detecting drones in
@@ -126,7 +126,7 @@ C1b and both tuning sets, keeps each finished run on your Google Drive, and draw
 galleries. Compare Colab runs with Colab runs: GPU and CPU numbers differ slightly (the same C1
 settings scored 0.962 accuracy on the laptop and 0.966 on Colab).
 
-**The final test-set evaluation (do this once, after the choice is recorded).** The notebook's last
+**The final test-set evaluation (do this once; the choice was recorded 2026-12-08).** The notebook's last
 section (6, "TEST SPLIT") evaluates the chosen runs once on the held-out test split. Before you run it:
 (1) the team picks the final models from validation results only and one person records the choice in
 `docs/EXPERIMENTS.md` §2b (`Status: RECORDED`, run names) in a pull request that is merged to `main`;

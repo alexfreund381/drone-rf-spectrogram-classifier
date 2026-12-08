@@ -7,7 +7,7 @@ Slide-by-slide source material. Format and rules are in
 scratch CNN and the pretrained ResNet18 (trained on clean images, and trained on all SNR levels, C1 and
 C1b), the tuning sets T0–T8 and the error galleries for C1 and C1b are filled in (slides 12a, 13–17;
 Colab runs of 2026-12-03, validation data only). The test set is untouched, so there are no test
-numbers yet: the final-model choice and the one test evaluation are still to do, and slide 13 says
+numbers yet: the final models were chosen on 2026-12-08 (C1 and C1b, from validation results) but the one test evaluation is still to do, and slide 13 says
 so. The presentation is on **2026-12-15** (the due date), in class or as a recorded video,
 and each group member presents a part. Ownership is joint: anyone may take any section, and everyone
 must be able to answer questions on every slide. The time limit has not been given to us.
@@ -280,7 +280,7 @@ augmentations make sense for a spectrogram…" (Part 6)
 
 **The one thing the audience should remember:** Trained on all noise levels, ResNet18 makes about half
 as many mistakes as our scratch CNN, and both clearly beat the brightness baseline. (These are
-validation numbers; the test-set numbers come after the team chooses the final models.)
+validation numbers; the test-set numbers come after the single test evaluation of the chosen models, C1 and C1b.)
 
 **On the slide (validation, 1,671 images at all 26 noise levels, Colab GPU):**
 

@@ -26,11 +26,23 @@ def _md(tmp_path, status, runs):
     return p
 
 
-def test_committed_experiments_md_is_pending_so_the_cell_refuses():
+def _notebook_chosen_runs():
+    import json
+    import re
+
+    nb = json.loads((REPO / "notebooks" / "train_on_colab.ipynb").read_text(encoding="utf-8"))
+    code = "\n".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
+    match = re.search(r"^CHOSEN_RUNS\s*=\s*(\[.*?\])", code, flags=re.MULTILINE | re.DOTALL)
+    assert match, "CHOSEN_RUNS not found in the notebook"
+    return json.loads(match.group(1))
+
+
+def test_committed_choice_is_recorded_and_equals_the_notebook_list_so_the_cell_will_run():
     path = REPO / "docs" / "EXPERIMENTS.md"
-    assert read_final_choice(path)["status"] == "PENDING"
-    with pytest.raises(RuntimeError, match="not recorded"):
-        require_final_choice(path, RUNS)
+    choice = read_final_choice(path)
+    assert choice["status"] == "RECORDED"
+    assert choice["runs"] == _notebook_chosen_runs()
+    require_final_choice(path, _notebook_chosen_runs())  # must not raise
 
 
 def test_choice_must_be_recorded_and_match_the_notebook_list(tmp_path):
