@@ -15,8 +15,8 @@ reaches 0.982 accuracy and 0.979 macro-F1 against 0.961 for the scratch CNN, wit
 every noise band; its 95% interval barely overlaps the scratch CNN's, so we call it a consistent edge
 on one seed, not a proven gap. None of the eight tuning changes beat the T0 baseline. More than half
 of the remaining errors of each network are at −30 and −28 dB. See Tables 3–5. Everything here may change
-the choice of models; **nothing here is a final result, and the model choice and the test-set
-evaluation are still to be done.**
+the choice of models; **nothing here is a final result. The models were chosen on 2026-12-08 from
+these validation numbers (EXPERIMENTS.md §2b); the test-set evaluation is still to be done.**
 
 All numbers are from real images (the 10,407-image pilot sample), frozen split `ddfcbce03785a3af`.
 Tables 1–3 were made on the laptop CPU; Tables 4–5 and the galleries on one Colab GPU. GPU and CPU
@@ -467,8 +467,8 @@ the models stop working.
 
 ## Not yet run
 
-the single final test-set evaluation (to be run once, after the team chooses the final models from the
-validation results above), the hidden-burst test for C1b, the control for the hidden-burst test, a longer
+the single final test-set evaluation (to be run once; the team chose C1 and C1b from the
+validation results above on 2026-12-08), the hidden-burst test for C1b, the control for the hidden-burst test, a longer
 C1 run (it was still improving at its last epoch), a full-length (10-epoch) rerun of the best tuning
 change (run C2; no change beat the baseline, so it is optional), a randomly initialised ResNet18 (to
 separate architecture from pretraining), repeated seeds for the C1 against C1b comparison, and any

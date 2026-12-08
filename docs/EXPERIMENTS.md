@@ -11,7 +11,7 @@ Three parts:
    baselines refitted on Colab. Written by hand, copied from the committed comparison files named
    under the table.
 2. **The tuning sets** (T0–T8), their design, and what the Colab results taught us.
-   Followed by **2b, the final model choice** (PENDING: the one place where the team records which
+   Followed by **2b, the final model choice** (RECORDED 2026-12-08: the one place where the team records which
    runs go to the test split).
 3. **The tuning log** at the bottom. Rows are appended automatically by
    `python -m drone_rf.cli tune` (one row per run, including crashed and interrupted runs). Do not
@@ -124,14 +124,14 @@ whose checkpoint was kept. *Val accuracy by SNR* pools the validation images of 
 ≤ −20 dB (bursts mostly buried), −18 to −2 dB (where models differ), ≥ 0 dB (clean). *Status* is
 `finished`, `crashed` (with the error in `artifacts/results/tuning_log.csv`) or `interrupted`.
 
-## 2b. Final model choice (PENDING)
+## 2b. Final model choice (RECORDED)
 
-**Status: PENDING.** The team has not recorded its choice yet. This is the place to do it, **before
-anyone opens the test split**. The Colab notebook's test-set section reads the block below and
+**Status: RECORDED (2026-12-08).** The team recorded its choice in the block below, **before anyone
+opened the test split**. The Colab notebook's test-set section reads the block below and
 refuses to run unless `Status` is `RECORDED` and `Chosen runs` is exactly the list the notebook is
 about to evaluate.
 
-How to fill it in (one person, in a pull request, after the team agreed):
+How it was filled in (one person, in a pull request, after the team agreed):
 
 1. Choose from **validation results only** ([RESULTS.md](RESULTS.md) Table 4 and §3 below). The
    obvious option is both required models, C1 (scratch CNN) and C1b (pretrained ResNet18), as trained
@@ -147,11 +147,11 @@ Do not edit the two marker lines or rename the `Status:` and `Chosen runs:` labe
 for them.
 
 <!-- final-model-choice:start (the Colab test-set cell reads the Status and Chosen runs lines between these markers) -->
-Status: PENDING
-Chosen runs: (not decided yet; for example: c1_scratch_cnn_all_snr, c1b_resnet18_all_snr)
-Decided on: (date)
-Decided by: (names)
-Reason, from validation results only: (fill in)
+Status: RECORDED
+Chosen runs: c1_scratch_cnn_all_snr, c1b_resnet18_all_snr
+Decided on: 2026-12-08
+Decided by: the team
+Reason, from validation results only: these are the two models the assignment requires, both trained on all SNR levels on Colab (RESULTS.md Table 4). On the validation split C1b reached 0.982 accuracy and 0.979 macro-F1 (95% interval 0.971-0.987) and C1 reached 0.966 accuracy and 0.961 macro-F1 (0.946-0.971). None of the tuning runs T0-T8 beat the T0 settings (Table 5), so none is promoted, and the laptop-only runs have no Colab run folder.
 <!-- final-model-choice:end -->
 
 After the one test evaluation these runs are final. Nothing is retrained, re-tuned or re-chosen
