@@ -79,7 +79,8 @@ numbers come from the same `evaluate_checkpoint` / `full_report` code as the val
    `CONFIRM_TEST_SPLIT_IS_USED_ONCE`, is `False` in the committed notebook, so "Run all" stops there.
 2. `require_final_choice` reads the block between the `final-model-choice` markers of
    `docs/EXPERIMENTS.md` §2b. It raises unless `Status:` is `RECORDED` and `Chosen runs:` equals
-   `CHOSEN_RUNS` (as a set). The committed file says `PENDING`, so a fresh clone cannot evaluate. The
+   `CHOSEN_RUNS` (as a set). Before 2026-12-08 the committed file said `PENDING`, so a clone could not
+   evaluate; it has said `RECORDED` (C1 and C1b) since then. The
    file is the one in the Colab clone, so the recorded choice must be merged to `BRANCH` first.
 3. The notebook rechecks the frozen split fingerprint (`ddfcbce03785a3af`) and that each run's
    `best.pt` is on Drive; `evaluate_checkpoint` additionally refuses if the split file differs from the one
@@ -95,6 +96,19 @@ numbers come from the same `evaluate_checkpoint` / `full_report` code as the val
    metrics for each level). Per-SNR rows have **no** intervals: each level has few groups and the
    validation tables do not give them either. The CSVs are saved in `DRIVE_DIR/results/test/`; the JSON,
    the predictions and the log stay in the Drive run folder.
+
+**The run of 2026-12-10 and where its output lives.** Section 6 was run once on Colab for C1 and C1b
+(device `cuda`, torch `2.14.1+cu130`; the GPU model was not recorded). Each run's `test_evaluations.log`
+has exactly one line (commit `cfb96d1`, `n=1541`), which is the evidence that the test split was used
+once per model. The output was copied from Drive into the repository: `metrics_test.json`,
+`predictions_test.csv` and `test_evaluations.log` into `artifacts/runs_colab/<run>/` (next to the
+validation files of the same run; `best.pt` is not committed), and the two `summarize_test` CSVs as
+`artifacts/results/<run>_test_overall.csv` and `<run>_test_per_snr.csv`. The test figures in
+`artifacts/figures/test_all_snr_colab/` were drawn from those committed files, without the model or the
+images, by the existing figures command:
+`python -m drone_rf.cli figures --runs artifacts/runs_colab --split test --out artifacts/figures/test_all_snr_colab`
+(it only picks up runs that have a `metrics_test.json`; the training-curve PNGs it also writes were
+deleted because the validation folder already has them). Results: `docs/RESULTS.md` "Test results".
 
 What this does not do: it cannot stop someone from editing the notebook, the markdown block or the log
 file, or from re-running by hand with the CLI. It is a guard against accidents, and the real protection

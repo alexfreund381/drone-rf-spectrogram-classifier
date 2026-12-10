@@ -3,12 +3,12 @@
 Slide-by-slide source material. Format and rules are in
 [../DOCUMENTATION_GUIDE.md](../DOCUMENTATION_GUIDE.md) §4. Build the deck from this file.
 
-**State on 2026-12-06:** dataset counts, model sizes, and validation results for the baselines, the
+**State on 2026-12-10:** dataset counts, model sizes, and validation results for the baselines, the
 scratch CNN and the pretrained ResNet18 (trained on clean images, and trained on all SNR levels, C1 and
 C1b), the tuning sets T0–T8 and the error galleries for C1 and C1b are filled in (slides 12a, 13–17;
-Colab runs of 2026-12-03, validation data only). The test set is untouched, so there are no test
-numbers yet: the final models were chosen on 2026-12-08 (C1 and C1b, from validation results) but the one test evaluation is still to do, and slide 13 says
-so. The presentation is on **2026-12-15** (the due date), in class or as a recorded video,
+Colab runs of 2026-12-03, validation data only). The final models were chosen on 2026-12-08 (C1 and
+C1b, from validation results) and evaluated once on the test split on 2026-12-10; the test numbers are
+on slides 13, 14, 15 and 17, each marked TEST. The presentation is on **2026-12-15** (the due date), in class or as a recorded video,
 and each group member presents a part. Ownership is joint: anyone may take any section, and everyone
 must be able to answer questions on every slide. The time limit has not been given to us.
 
@@ -278,9 +278,9 @@ augmentations make sense for a spectrogram…" (Part 6)
 
 ## Slide 13: With noisy training data, the pretrained ResNet18 beats the scratch CNN, and both beat a brightness rule
 
-**The one thing the audience should remember:** Trained on all noise levels, ResNet18 makes about half
-as many mistakes as our scratch CNN, and both clearly beat the brightness baseline. (These are
-validation numbers; the test-set numbers come after the single test evaluation of the chosen models, C1 and C1b.)
+**The one thing the audience should remember:** Trained on all noise levels, ResNet18 makes far fewer
+mistakes than our scratch CNN (half as many on validation, a quarter as many on the held-out test set),
+and both clearly beat the brightness baseline.
 
 **On the slide (validation, 1,671 images at all 26 noise levels, Colab GPU):**
 
@@ -294,11 +294,16 @@ validation numbers; the test-set numbers come after the single test evaluation o
 **Visual:** `artifacts/figures/val_all_snr_colab/snr_accuracy_val.png` (accuracy at each noise level
 for all models; in this plot the brightness baseline is hidden behind the majority line, so leave it
 out of the legend or say so) and the table above from `artifacts/results/compare_val_colab.csv`.
-Test-set column: `PLACEHOLDER — test split not evaluated yet`. (The cell that produces it is ready:
-section 6 of the Colab notebook, described in `docs/technical/evaluation.md`; it fills the table with the
-overall and per-SNR test numbers of the chosen runs once the team has recorded its choice. Do not fill in
-a number before then; a per-SNR test line would also belong on slide 15 as a second line next to the
-validation line, labelled "test".)
+**Test set (evaluated once, 2026-12-10; 1,541 images, 98 groups, all 26 noise levels; 95% intervals by
+group bootstrap):**
+
+| Model | Accuracy | Macro-F1 (95% interval) | Drone recall | False-positive rate | Errors |
+|---|---|---|---|---|---|
+| Scratch CNN (C1) | 0.962 | 0.956 (0.939–0.968) | 0.963 | 0.040 | 58 |
+| Pretrained ResNet18 (C1b) | 0.990 | 0.989 (0.980–0.994) | 0.992 | 0.015 | 15 |
+
+The baselines were not evaluated on the test split (only the two chosen models were). Source:
+`artifacts/results/<run>_test_overall.csv`; full account in `docs/RESULTS.md` "Test results".
 
 **Say (speaker notes):** We trained both of our models on images at all noise levels and tested them on
 validation images at all noise levels. The pretrained ResNet18 got 98.2% right and the scratch CNN
@@ -306,13 +311,18 @@ validation images at all noise levels. The pretrained ResNet18 got 98.2% right a
 images and the scratch CNN 57. We ran each model once, and the uncertainty ranges of their macro-F1
 scores barely overlap, so we say ResNet18 is consistently better here, not that we have proven it.
 Earlier, when both were trained only on clean images, neither was better: what we train on mattered
-first, the choice of network second. We have not touched the test set yet.
+first, the choice of network second. After choosing these two models we ran them once on the test set,
+recordings neither model had seen in any form. The scratch CNN got 96.2% and ResNet18 99.0%: 58 against
+15 mistakes on 1,541 images, about the same as on validation, and here the uncertainty ranges no longer
+overlap. It is still one training run per model.
 
 **Likely question:** Is ResNet18 better because it is pretrained? → Q&A "Which model is better, the
 scratch CNN or the pretrained ResNet18, and how sure are you?" (Part 6). *We do not know:* a ResNet18
 with random weights would separate architecture from pretraining.
 
-**Evidence:** VALIDATION ONLY, `docs/RESULTS.md` Table 4, `artifacts/results/compare_val_colab.csv`
+**Evidence:** VALIDATION, `docs/RESULTS.md` Table 4, `artifacts/results/compare_val_colab.csv`; TEST
+(VERIFIED, evaluated once 2026-12-10), `docs/RESULTS.md` "Test results",
+`artifacts/results/<run>_test_overall.csv`
 
 ## Slide 14: Where each model is wrong — confusion matrices
 
@@ -324,18 +334,22 @@ scratch CNN `[[510, 18], [39, 1104]]`, ResNet18 `[[520, 8], [22, 1121]]`, order 
 
 **Visual:** `artifacts/figures/val_all_snr_colab/c1_scratch_cnn_all_snr_confusion_val.png` and
 `c1b_resnet18_all_snr_confusion_val.png` (made by `python -m drone_rf.cli figures` from the Colab
-`metrics_val.json`). The figures have an empty `hash=` stamp because that field was not in the metrics file; the
+`metrics_val.json`). Test versions: `artifacts/figures/test_all_snr_colab/<run>_confusion_test.png`,
+scratch CNN `[[456, 19], [39, 1027]]`, ResNet18 `[[468, 7], [8, 1058]]` (475 background, 1,066 drone).
+The validation figures have an empty `hash=` stamp because that field was not in the metrics file; the
 split hash is `ddfcbce03785a3af` and is in each run's `meta.json`.
 
 **Say (speaker notes):** Each box counts validation images. Top right is false alarms: background
 images called drone, 18 for the scratch CNN and 8 for ResNet18 out of 528. Bottom left is missed
 drones: 39 and 22 out of 1,143. A missed drone and a false alarm are different mistakes, which is why
-we count them separately.
+we count them separately. On the test set it was 19 and 7 false alarms out of 475, and 39 and 8 missed
+drones out of 1,066.
 
 **Likely question:** Which mistake is worse? → depends on use; for this project we report both
 (Q&A Part 5, "How do you read the confusion matrix?").
 
-**Evidence:** VALIDATION ONLY, `artifacts/runs_colab/<run>/metrics_val.json`, `docs/RESULTS.md` Table 4
+**Evidence:** VALIDATION, `artifacts/runs_colab/<run>/metrics_val.json`, `docs/RESULTS.md` Table 4;
+TEST, `artifacts/runs_colab/<run>/metrics_test.json`, `docs/RESULTS.md` "Test results"
 
 ## Slide 15: Performance as noise increases
 
@@ -354,23 +368,40 @@ brightness baseline.
 | −18 to −2 | 0.986 | 0.991 | 0.930 |
 | 0 to 20 | 0.992 | 0.999 | 0.982 |
 
+**Numbers (test, evaluated once 2026-12-10, accuracy by band; 104, 223, 538 and 676 images;
+`artifacts/results/<run>_test_per_snr.csv`; no baseline on test):**
+
+| SNR band (dB) | Scratch CNN | ResNet18 |
+|---|---|---|
+| −30 and −28 | 0.692 | 0.913 |
+| −26 to −20 | 0.924 | 0.982 |
+| −18 to −2 | 0.987 | 0.996 |
+| 0 to 20 | 0.997 | 1.000 |
+
+- Test low-noise gap: at −30 to −26 dB (159 images) the scratch CNN is right on 0.748 and ResNet18 on
+  0.931; those three levels hold 40 of the scratch CNN's 58 test errors and 11 of ResNet18's 15.
 - Earlier result for contrast: the scratch CNN trained on clean images only scored 0.713 over all levels
   and found almost no drones below −16 dB (RESULTS.md Table 2).
 - Suggested message: *what we train on mattered first, the network second.*
 
 **Visual:** `artifacts/figures/val_all_snr_colab/snr_accuracy_val.png` and `snr_recall_drone_val.png`
-(52–84 images per SNR level, so single points are noisy).
+(52–84 images per SNR level, so single points are noisy). Test version:
+`artifacts/figures/test_all_snr_colab/snr_accuracy_test.png` (C1 and C1b only, 50–70 images per level);
+show it next to the validation plot, labelled "test".
 
 **Say (speaker notes):** Each dot is one noise level. From about −20 dB up, both networks get nearly
 everything right and the gap between them is a few images. The difference is at the noisiest levels:
 at −30 and −28 dB the scratch CNN is right on 76% of images and ResNet18 on 84%, and the brightness
-rule on 53%. Each level has only 52–84 images, so we look at bands, not single points.
+rule on 53%. Each level has only 52–84 images, so we look at bands, not single points. The test set
+shows the same shape with a wider gap: at −30 and −28 dB the scratch CNN is right on 69% and ResNet18
+on 91%.
 
 **Likely question:** Why does it fail at −30 dB? → we do not know; the bursts are weakest there, but we
 have not shown whether they are invisible or just unfamiliar (Q&A Part 6, "Where does each model make
 its mistakes?").
 
-**Evidence:** VALIDATION ONLY, `docs/RESULTS.md` Tables 2–4 and "Error galleries"
+**Evidence:** VALIDATION, `docs/RESULTS.md` Tables 2–4 and "Error galleries"; TEST, `docs/RESULTS.md`
+"Test results", `artifacts/results/<run>_test_per_snr.csv`
 
 ## Slide 16: Failure cases
 
@@ -407,15 +438,16 @@ show, and what can it not show?" (Part 6)
 
 **On the slide:**
 - Shows: separation of these recorded systems from this background, and the model comparison under
-  added noise (validation: pretrained ResNet18 0.979 macro-F1, scratch CNN 0.961, brightness rule 0.898)
+  added noise (validation: pretrained ResNet18 0.979 macro-F1, scratch CNN 0.961, brightness rule 0.898;
+  test, evaluated once: ResNet18 0.989, scratch CNN 0.956)
 - Does not show: real-world drone detection, unknown drone types, location of anything
 - Labels are automatic; classes come from different environments
 
-- Also does not show yet: test-set performance (not evaluated), why ResNet18 is better (pretraining or
+- Also does not show yet: why ResNet18 is better (pretraining or
   architecture), or what C1b uses (the hidden-burst test was run for the scratch CNN, not for C1b)
 
 **Evidence:** limitations are known now (`docs/CONFOUNDS_AND_LIMITATIONS.md`); findings from validation
-data in `docs/RESULTS.md`; test results `PLACEHOLDER — test split not evaluated yet`
+data and the one test evaluation (2026-12-10) in `docs/RESULTS.md`
 
 ## Slide 18: Live demo and questions
 
