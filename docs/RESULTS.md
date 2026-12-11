@@ -1,11 +1,12 @@
 # Results
 
-**State on 2026-12-06: validation results for the baselines (A0), the scratch CNN (A1) and the
+**State on 2026-12-10: the one test-set evaluation of the two chosen models (C1 and C1b) is done
+and reported in "Test results" below. Everything else on this page is validation data:** validation results for the baselines (A0), the scratch CNN (A1) and the
 pretrained ResNet18 (B1) trained on clean images (SNR 10–20 dB) and for the scratch CNN trained on
 all SNR levels (C1), all run on the laptop CPU (Tables 1–3); plus the Colab GPU runs of 2026-12-03:
 C1 and the pretrained ResNet18 trained on all SNR levels (C1b), the nine tuning runs T0–T8, the A0
-baselines, and the error galleries for C1 and C1b (Tables 4–5 and "Error galleries").**
-**The test split has not been touched.**
+baselines, and the error galleries for C1 and C1b (Tables 4–5 and "Error galleries").
+**The test split was used once per chosen model, on 2026-12-10, after the choice was recorded.**
 
 **Short version.** On clean images everything, including a 39-number brightness baseline, is
 essentially perfect, so clean images cannot rank the models. Trained on all SNR levels, the scratch
@@ -16,7 +17,10 @@ every noise band; its 95% interval barely overlaps the scratch CNN's, so we call
 on one seed, not a proven gap. None of the eight tuning changes beat the T0 baseline. More than half
 of the remaining errors of each network are at −30 and −28 dB. See Tables 3–5. Everything here may change
 the choice of models; **nothing here is a final result. The models were chosen on 2026-12-08 from
-these validation numbers (EXPERIMENTS.md §2b); the test-set evaluation is still to be done.**
+these validation numbers (EXPERIMENTS.md §2b) and then evaluated once on the test split on
+2026-12-10.** On the test split (1,541 images, 98 groups) C1b reaches 0.990 accuracy and 0.989
+macro-F1 and C1 0.962 and 0.956, close to their validation numbers; C1b's lead is largest at −30 to
+−26 dB. See "Test results".
 
 All numbers are from real images (the 10,407-image pilot sample), frozen split `ddfcbce03785a3af`.
 Tables 1–3 were made on the laptop CPU; Tables 4–5 and the galleries on one Colab GPU. GPU and CPU
@@ -33,6 +37,9 @@ so each comparison below uses runs from one machine only.
 | `artifacts/figures/val_all_snr_colab/` | Colab confusion matrices, curves and SNR plots |
 | `artifacts/figures/errors/<run>_val/` | Error galleries for C1 and C1b (`index.md`, `errors.csv`, `error_counts.csv`) |
 | `artifacts/results/masked_bursts_<run>_val_*.json` | Hidden-burst test |
+| `artifacts/results/<run>_test_overall.csv`, `<run>_test_per_snr.csv` | Test results (C1 and C1b only) |
+| `artifacts/runs_colab/<run>/metrics_test.json`, `predictions_test.csv`, `test_evaluations.log` | Test metrics, per-image test predictions and the one-line test log (C1 and C1b only) |
+| `artifacts/figures/test_all_snr_colab/` | Test confusion matrices and per-SNR test plots |
 | `artifacts/results/intensity_by_class_and_snr_train.csv` | Brightness by class and SNR |
 | `artifacts/figures/val_snr10to20/`, `artifacts/figures/val_all_snr/` | Curves, confusion matrices, SNR plots |
 
@@ -317,7 +324,8 @@ Confusion matrices (rows = true, columns = predicted, order [background, drone])
 **What this does not show.** It does not show that ResNet18 recognises drone signals better in any
 real-world sense (the recording-environment confound is unchanged, see CONFOUNDS_AND_LIMITATIONS.md),
 and the hidden-burst test has not been run on C1b, so we do not know whether it relies on the bursts.
-It is validation data, one seed each, and the model has not been chosen yet.
+It is validation data, one seed each. (The models were chosen afterwards, on 2026-12-08; for their
+test results see "Test results".)
 
 ## Table 5 — Colab: the tuning runs (scratch CNN, all SNR levels, 6 epochs each)
 
@@ -426,6 +434,93 @@ bursts, and the pictures have not been compared with the automatic boxes. The co
 small (52–84 images per level, 0–3 errors per level for most), so single levels are noisy. The
 galleries come from validation predictions only; nothing here uses the test split.
 
+## Test results (C1 and C1b, evaluated once on 2026-12-10)
+
+**Evidence: VERIFIED** from the files copied from the Colab Drive output: `artifacts/results/<run>_test_overall.csv`,
+`<run>_test_per_snr.csv`, `artifacts/runs_colab/<run>/metrics_test.json` and `predictions_test.csv`.
+
+**How it was run.** Section 6 of `notebooks/train_on_colab.ipynb`, on Colab, after the choice was
+recorded in EXPERIMENTS.md §2b (2026-12-08). It loaded the kept checkpoint of each run, unchanged, and
+ran `evaluate --split test --all-snr`. Each run's `test_evaluations.log` has exactly one line
+(C1 `2026-12-10T18:03:31`, C1b `2026-12-10T18:04:02`, both commit `cfb96d1`, n=1541), so the test
+split was used **once per model**. Nothing was retrained, tuned or re-chosen after it. Device: `cuda`,
+torch `2.14.1+cu130` (from `meta.json`); the GPU model was not recorded. Frozen split
+`ddfcbce03785a3af`; 1,541 test images (475 background, 1,066 drone) from 98 groups (30 background, 68
+drone), all 26 SNR levels.
+
+### Overall, image level (95% intervals by group bootstrap)
+
+| Run | Accuracy | Balanced accuracy | Macro-F1 | Drone recall | Drone precision | False-positive rate |
+|---|---|---|---|---|---|---|
+| C1 scratch CNN | 0.962 (0.951–0.972) | 0.962 | 0.956 (0.939–0.968) | 0.963 (0.951–0.974) | 0.982 | 0.040 (0.021–0.063) |
+| **C1b pretrained ResNet18** | **0.990 (0.984–0.995)** | **0.989** | **0.989 (0.980–0.994)** | **0.992 (0.987–0.997)** | **0.993** | **0.015 (0.002–0.032)** |
+
+The intervals resample the 98 groups, not the images, because the 26 noise copies of one recording are
+not independent. Balanced accuracy and drone precision have no interval in the output.
+
+**Confusion matrices** (rows = true, columns = predicted, order [background, drone]): C1
+`[[456, 19], [39, 1027]]`, C1b `[[468, 7], [8, 1058]]`. C1 makes 58 errors (19 false alarms, 39 missed
+drones); C1b makes 15 (7 false alarms, 8 missed drones). Of the 1,541 images, C1b is right on 47 that
+C1 gets wrong and wrong on 4 that C1 gets right; both are wrong on 11. Figures:
+`artifacts/figures/test_all_snr_colab/<run>_confusion_test.png`.
+
+**Per group** (mean drone probability over a group's images, thresholded at 0.5): both models classify
+all **98 of 98** groups correctly (68 drone, 30 background). This counts each recording once instead
+of 26 times, but with only 98 groups it cannot separate the two models.
+
+### Per SNR level (test, 50–70 images per level)
+
+| SNR (dB) | n | C1 accuracy | C1b accuracy | C1 errors (missed drones / false alarms) | C1b errors (missed / false) |
+|---|---|---|---|---|---|
+| −30 | 53 | 0.604 | **0.887** | 21 (17 / 4) | 6 (5 / 1) |
+| −28 | 51 | 0.784 | **0.941** | 11 (9 / 2) | 3 (2 / 1) |
+| −26 | 55 | 0.855 | **0.964** | 8 (5 / 3) | 2 (0 / 2) |
+| −24 | 60 | 0.950 | 1.000 | 3 (3 / 0) | 0 |
+| −22 | 57 | 0.930 | 1.000 | 4 (1 / 3) | 0 |
+| −20 | 51 | 0.961 | 0.961 | 2 (1 / 1) | 2 (0 / 2) |
+| −18 to −2 (9 levels) | 538 | 0.955–1.000 | 0.980–1.000 | 7 | 2 |
+| 0 to 20 (11 levels) | 676 | 0.984–1.000 | 1.000 | 2 | 0 |
+
+Full table: `artifacts/results/<run>_test_per_snr.csv`. Plots: `artifacts/figures/test_all_snr_colab/snr_accuracy_test.png`
+(also `snr_recall_drone_test.png`, `snr_false_positive_rate_test.png`).
+
+**The low-SNR gap.** At −30 to −26 dB (159 images) C1 gets 119 right (0.748) and C1b 148 (0.931);
+C1 finds 72 of the 103 drone images there (recall 0.699) and C1b 96 (0.932). These three levels hold
+40 of C1's 58 errors and 11 of C1b's 15. From −24 dB upwards C1 makes 18 errors and C1b 4. On
+validation the same pattern held (−30 dB: C1 0.703, C1b 0.770; −28 dB: 0.849 and 0.925), and the
+test gap at −30 dB is larger. Each level has only 51–55 images from the same 98 groups, so the
+per-level numbers move by several points with a handful of images.
+
+**Per transmitter family** (image correct rate, from `metrics_test.json`): C1 is weakest on `target0`
+(0.866, 119 images, 10 groups); C1b is at 0.983 or above on every family.
+
+### Test against validation
+
+| Run | Split | Accuracy | Macro-F1 (95% interval) | Drone recall | False-positive rate | Errors |
+|---|---|---|---|---|---|---|
+| C1 | validation (1,671) | 0.966 | 0.961 (0.946–0.971) | 0.966 | 0.034 | 57 |
+| C1 | **test (1,541)** | 0.962 | 0.956 (0.939–0.968) | 0.963 | 0.040 | 58 |
+| C1b | validation (1,671) | 0.982 | 0.979 (0.971–0.987) | 0.981 | 0.015 | 30 |
+| C1b | **test (1,541)** | 0.990 | 0.989 (0.980–0.994) | 0.992 | 0.015 | 15 |
+
+**Reading.**
+- Both models score on the test split about what they scored on validation: C1 0.004–0.006 lower,
+  C1b 0.008–0.011 higher. Each test number lies inside the other split's interval or close to it, so
+  there is no sign that choosing on validation flattered either model.
+- C1b beats C1 on every headline measure on the test split too. On test the two macro-F1 intervals do
+  not overlap (C1 up to 0.968, C1b from 0.980), whereas on validation they just touched. It is still one
+  seed per model and 98 groups, so we call it a clear edge on these data, not a general law.
+- The models are ranked the same way on both splits, and almost all of the difference is at the
+  lowest noise levels.
+
+**What this does not show.** The test split comes from the same recordings, the same environments and
+the same automatic labels as training and validation, so the recording-environment confound
+(CONFOUNDS_AND_LIMITATIONS.md) applies unchanged: this is not evidence of drone detection in a real
+radio environment. It does not say why ResNet18 is better (pretraining or architecture; no randomly
+initialised ResNet18 was run), and the hidden-burst test has still not been run on C1b. The 100%
+group-level score does not mean the task is solved; it means every recording's average over 26 noise
+copies lands on the right side of 0.5.
+
 ## Brightness by class and SNR (training images)
 
 Mean pixel value on a 0–255 scale (`intensity_by_class_and_snr_train.csv`):
@@ -462,15 +557,17 @@ the models stop working.
   galleries). They do not show why.
 - They suggest the informative comparison between models is at the lowest noise levels (−30 to −20
   dB), where the two networks differ most.
-- They are validation results on a sample with few images per SNR level. They are not test results.
+- Apart from "Test results", they are validation results on a sample with few images per SNR level.
+- The one test evaluation (2026-12-10) confirms the validation picture for C1 and C1b: test accuracy
+  0.962 and 0.990, macro-F1 0.956 and 0.989, with C1b's lead concentrated at −30 to −26 dB.
 - Nothing here applies to drone signals recorded in a real radio environment.
 
 ## Not yet run
 
-the single final test-set evaluation (to be run once; the team chose C1 and C1b from the
-validation results above on 2026-12-08), the hidden-burst test for C1b, the control for the hidden-burst test, a longer
+The hidden-burst test for C1b, the control for the hidden-burst test, a longer
 C1 run (it was still improving at its last epoch), a full-length (10-epoch) rerun of the best tuning
 change (run C2; no change beat the baseline, so it is optional), a randomly initialised ResNet18 (to
 separate architecture from pretraining), repeated seeds for the C1 against C1b comparison, and any
-input-size ablation. The ResNet18, tuning and error-gallery runs on real images are now done and
+input-size ablation. None of these may use the test split. The ResNet18, tuning and error-gallery
+runs on real images and the single test-set evaluation of C1 and C1b (2026-12-10) are done and
 reported above.

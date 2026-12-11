@@ -1,0 +1,3 @@
+level,n_groups,n,support_drone,support_background,tp,fp,fn,tn,accuracy,balanced_accuracy,macro_f1,recall_drone,precision_drone,false_positive_rate,accuracy_ci95_low,accuracy_ci95_high,macro_f1_ci95_low,macro_f1_ci95_high,recall_drone_ci95_low,recall_drone_ci95_high,false_positive_rate_ci95_low,false_positive_rate_ci95_high
+image,98,1541,1066,475,1058,7,8,468,0.9902660609993511,0.9888792337316086,0.9885940902436172,0.9924953095684803,0.9934272300469483,0.014736842105263158,0.9839141659852115,0.9951764843329589,0.9803973830909452,0.9942193988164768,0.9871269776088698,0.9969481180061037,0.002016027617316804,0.03174855929632999
+group,98,98,68,30,68,0,0,30,1.0,1.0,1.0,1.0,1.0,0.0,,,,,,,,

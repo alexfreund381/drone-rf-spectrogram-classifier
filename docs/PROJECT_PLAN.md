@@ -91,9 +91,9 @@ State of `main` after PR #1 (commit `de6ba4b`) plus the Colab results of 2026-12
 | Error gallery | **Made for C1 and C1b** (validation predictions, Colab); `artifacts/figures/errors/`; observations in RESULTS.md. Most errors are missed drones at −30 and −28 dB |
 | Control for the hidden-burst test | **Not run** |
 | Model choice | **RECORDED 2026-12-08.** The team chose both required models, C1 and C1b as trained on all SNR levels on Colab, from the validation results; the choice is in [EXPERIMENTS.md](EXPERIMENTS.md) §2b |
-| Test-set evaluation cell | **Implemented 2026-12-07, not run.** Section 6 of the Colab notebook plus `final_eval.py`; it refuses to run unless EXPERIMENTS.md §2b says `Status: RECORDED` with exactly the runs it will evaluate (recorded 2026-12-08 once the choice PR is merged to `main`). Proven only with synthetic fixtures and static notebook tests (SYNTHETIC) |
-| Test split | **Untouched.** No test number exists; slides and RESULTS.md carry placeholders |
-| Main findings so far | At SNR ≥ 0 dB a 39-number brightness baseline separates the classes perfectly; neither network beats it there, and both ignore the drone bursts at high SNR. Trained on clean images only, the pretrained ResNet18 is no better on noisy images than the scratch CNN. Trained on all SNR levels, the scratch CNN reaches 0.962 validation accuracy (0.966 on Colab), beats the like-for-like brightness baseline (0.911), and depends on the drone bursts. Trained the same way on Colab, the pretrained ResNet18 is better still (macro-F1 0.979 against 0.961, one seed each, intervals barely overlap). No single tuning change helped the scratch CNN at a 6-epoch budget. See RESULTS.md |
+| Test-set evaluation cell | **Implemented 2026-12-07, run once on Colab 2026-12-10.** Section 6 of the Colab notebook plus `final_eval.py`; it refuses to run unless EXPERIMENTS.md §2b says `Status: RECORDED` with exactly the runs it will evaluate (recorded 2026-12-08 once the choice PR is merged to `main`). Proven only with synthetic fixtures and static notebook tests (SYNTHETIC) |
+| Test split | **Used once per chosen model, 2026-12-10** (Colab, device `cuda`, torch 2.14.1+cu130, GPU model not recorded; commit `cfb96d1`; one line in each run's `test_evaluations.log`). VERIFIED, 1,541 images, 98 groups: C1b accuracy 0.990, macro-F1 0.989 (0.980–0.994), 15 errors; C1 accuracy 0.962, macro-F1 0.956 (0.939–0.968), 58 errors; both 98/98 groups. C1b's lead is mostly at −30 to −26 dB. [RESULTS.md](RESULTS.md) "Test results"; files in `artifacts/results/` and `artifacts/runs_colab/` |
+| Main findings so far | At SNR ≥ 0 dB a 39-number brightness baseline separates the classes perfectly; neither network beats it there, and both ignore the drone bursts at high SNR. Trained on clean images only, the pretrained ResNet18 is no better on noisy images than the scratch CNN. Trained on all SNR levels, the scratch CNN reaches 0.962 validation accuracy (0.966 on Colab), beats the like-for-like brightness baseline (0.911), and depends on the drone bursts. Trained the same way on Colab, the pretrained ResNet18 is better still (macro-F1 0.979 against 0.961, one seed each, intervals barely overlap). No single tuning change helped the scratch CNN at a 6-epoch budget. The one test evaluation confirms the ranking (test macro-F1 0.989 against 0.956). See RESULTS.md |
 | CI workflow | Written (`.github/workflows/ci.yml`); its result on GitHub has not been checked |
 | Presentation length, grading rubric beyond the assignment steps | UNKNOWN — not in the assignment text we have |
 
@@ -691,7 +691,7 @@ for that. Who presents which section is decided when the slides are built.
 | No CUDA GPU on this machine | Slow training | 224×224 input, subset, Colab or a teammate's GPU |
 | 101 GB download | About 9–10 hours at the measured speed | Label index and partial image sample are done; full download only if the team decides it is needed |
 | Axis orientation and RF parameters not in README | Wrong plot labels or wrong explanations | Read the paper before stating them |
-| Nine days to the deadline (2026-12-15) | Model choice recorded 2026-12-08; test evaluation and slides still to do | The Colab runs finished (all 11 within 30 minutes, 14:18–14:47 UTC in the tuning log); what remains is cheap: choose models, one test evaluation, build slides |
+| Nine days to the deadline (2026-12-15) | Model choice recorded 2026-12-08; test evaluation done 2026-12-10; slides still to do | The Colab runs finished (all 11 within 30 minutes, 14:18–14:47 UTC in the tuning log); what remains is cheap: choose models, one test evaluation, build slides |
 | Presentation length unknown | Slide count and who presents what | Ask the instructor; keep the notes modular |
 
 ---
@@ -706,7 +706,8 @@ for that. Who presents which section is decided when the slides are built.
    assignment compares the two required models, the team chose both (C1 and C1b as trained on Colab).
    The decision is written in the marked block of [EXPERIMENTS.md](EXPERIMENTS.md) §2b (`Status:
    RECORDED`); it must be merged to `main` before the Colab session clones it.
-3. **Evaluate the chosen models once on the test split** (**cell ready, not yet run**): open
+3. **Evaluate the chosen models once on the test split** (**done 2026-12-10**; results in RESULTS.md
+   "Test results" and slides 13–15 and 17; the steps below are kept as the record of how): open
    `notebooks/train_on_colab.ipynb`, run sections 1–3 (data and split check; no retraining, the
    checkpoints are on Drive), then section 6. It stops unless step 2 is recorded and
    `CONFIRM_TEST_SPLIT_IS_USED_ONCE` is set to `True`; it runs `evaluate --split test --all-snr` for each
@@ -718,7 +719,7 @@ for that. Who presents which section is decided when the slides are built.
    the hidden-burst test for C1b and its control (paint over same-sized patches away from the
    bursts), a second seed for C1 and C1b to check whether the C1b edge holds, and a look at the
    missed drones at −30 and −28 dB in the galleries.
-5. Fill the remaining presentation placeholders (test-set results, demo); have every Q&A entry
+5. Fill the remaining presentation placeholder (demo); have every Q&A entry
    reviewed by someone who did not write it.
 6. Team decisions still open: the submission form to agree with the instructor (repository, notebook
    or both), the presentation length and who presents which section, whether to extend the image

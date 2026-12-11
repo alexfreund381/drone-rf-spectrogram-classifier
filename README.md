@@ -11,9 +11,9 @@ ImageNet-pretrained ResNet18, and compare them across signal-to-noise ratios.
 > galleries. Headline validation numbers (macro-F1, all 26 noise levels): pretrained ResNet18 **0.979**,
 > scratch CNN **0.961**, brightness baseline 0.898. None of the eight tuning changes beat the T0 baseline
 > (0.940). Most remaining errors of both networks are at −30 and −28 dB. The final models (C1 and C1b) were chosen on
-> 2026-12-08 ([docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) §2b). **Not done yet:** the single final
-> **test-set evaluation**. Its Colab cell is ready (section 6 of the notebook) and refuses to run unless
-> the choice is recorded on `main`; the test split is untouched. Results: [docs/RESULTS.md](docs/RESULTS.md); everything tried:
+> 2026-12-08 ([docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) §2b) and evaluated **once on the test split**
+> on 2026-12-10 (1,541 images): pretrained ResNet18 accuracy **0.990**, macro-F1 **0.989**; scratch CNN
+> accuracy **0.962**, macro-F1 **0.956**. Results: [docs/RESULTS.md](docs/RESULTS.md); everything tried:
 > [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md). The professor has approved the dataset and task.
 
 This project is about passive RF emissions, not radar. It makes no claim about detecting drones in

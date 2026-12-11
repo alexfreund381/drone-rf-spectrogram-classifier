@@ -2,7 +2,8 @@
 
 Plain-language questions and answers about the project. Format and rules are in
 [../DOCUMENTATION_GUIDE.md](../DOCUMENTATION_GUIDE.md) §3. Results quoted here are validation results (models trained on clean images, and the scratch CNN
-trained on all SNR levels); the test set has not been used.
+trained on all SNR levels) unless an entry says "test"; the two chosen models were evaluated once on
+the test set on 2026-12-10 (see "What did the test set show?" in Part 6).
 
 All entries below are **drafts** and need review by a teammate.
 
@@ -490,8 +491,9 @@ C1b, Colab GPU) it made 30 mistakes on 1,671 validation images against 57 for th
 **In our project:** `docs/RESULTS.md`, Tables 2, 3 and 4.
 
 **Follow-up you might get:** *Is that conclusion final?* No. The ResNet18 advantage is from one
-training run each, and the uncertainty intervals of the two models overlap slightly. Nothing here has
-been checked on the test set, which we evaluate once, after choosing the models.
+training run each, and on validation the uncertainty intervals of the two models overlap slightly. The
+one test evaluation after choosing the models (2026-12-10) gave the same ranking: 15 mistakes for
+ResNet18 against 58 for the scratch CNN on 1,541 test images.
 
 *Status: draft · Evidence: VERIFIED on validation data (laptop CPU for the first comparison, Colab GPU for the second)*
 
@@ -501,7 +503,8 @@ been checked on the test set, which we evaluate once, after choosing the models.
 
 These entries describe the tuning tools and what they produced. The tuning sets (T0–T8), the pretrained
 ResNet18 on all SNR levels (C1b) and the error galleries for C1 and C1b were run on a Colab GPU on
-2026-12-03; the entries say what they showed. Validation data only; the test split is untouched.
+2026-12-03; the entries say what they showed. Validation data only, except the entry "What did the
+test set show?", which reports the one test evaluation of 2026-12-10.
 
 ### Q: What is data augmentation, and why would it help?
 
@@ -652,10 +655,36 @@ is suggestive, not conclusive. The ResNet18 also has 29 times as many parameters
 **Follow-up you might get:** *Is ResNet18 better because of pretraining?* We do not know. C1b differs
 from C1 in architecture, initial weights and training schedule at once. A ResNet18 started from random
 weights would separate pretraining from architecture; we have not run it. *Which one will you
-present as final?* Not decided: the team chooses from validation results, then evaluates the choice
-once on the test set.
+present as final?* Both: the team chose C1 and C1b from validation results on 2026-12-08 and evaluated
+them once on the test set on 2026-12-10, where ResNet18 again came out ahead (next entry).
 
 *Status: draft · Evidence: VERIFIED on validation data, one seed each*
+
+### Q: What did the test set show?
+
+**Short answer:** The same as validation. On 1,541 test images the pretrained ResNet18 is right 99.0%
+of the time (macro-F1 0.989) and the scratch CNN 96.2% (macro-F1 0.956); almost all of the difference is
+at the noisiest levels, −30 to −26 dB.
+
+**Explanation:** The test set is a third group of recordings that played no part in training, tuning or
+choosing the models. We opened it once, on 2026-12-10, after writing down which models we had chosen;
+each model's test log has exactly one entry, which is how we can show it was used only once. Because the
+test score could not influence any decision, it is our fairest estimate of how each model does on new
+recordings from this dataset. The scores are close to validation (ResNet18 0.979 there, scratch CNN
+0.961), which says choosing on validation did not flatter either model. On the test set the 95% ranges
+no longer overlap (0.939–0.968 against 0.980–0.994). At −30 to −26 dB the scratch CNN is right on 75%
+of 159 images and ResNet18 on 93%; above that both are nearly perfect. Counting each recording once
+(averaging its 26 noise copies), both models get all 98 recordings right.
+
+**In our project:** `docs/RESULTS.md` "Test results"; `artifacts/results/<run>_test_overall.csv`,
+`<run>_test_per_snr.csv`; `artifacts/figures/test_all_snr_colab/`.
+
+**Follow-up you might get:** *Does 98 out of 98 mean the problem is solved?* No. Averaging 26 copies
+hides the noisy ones, and the test recordings come from the same environments as the training data, so
+the recording-environment confound still applies. *Would you now change the model because of the test
+result?* No; that would turn the test set into a second validation set. We report it as it is.
+
+*Status: draft · Evidence: VERIFIED on test data, evaluated once, one seed each*
 
 ### Q: Where does each model make its mistakes?
 
