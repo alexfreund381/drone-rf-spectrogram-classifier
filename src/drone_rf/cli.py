@@ -210,6 +210,15 @@ def cmd_md5(args: argparse.Namespace) -> int:
     return 0 if digest == ARCHIVE_MD5 else 1
 
 
+def cmd_deck(args: argparse.Namespace) -> int:
+    """Build the native PowerPoint deck from the presentation notes and the committed figures."""
+    from .deck import build_deck
+
+    out = build_deck(Path(args.out), Path(args.root))
+    print(f"deck written to {out}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="drone_rf", description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -272,6 +281,11 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("md5", help="verify a fully downloaded archive against Zenodo's MD5")
     s.add_argument("--archive", required=True)
     s.set_defaults(func=cmd_md5)
+
+    s = sub.add_parser("deck", help="build docs/presentation/drone_rf_deck.pptx from the presentation notes")
+    s.add_argument("--out", default="docs/presentation/drone_rf_deck.pptx")
+    s.add_argument("--root", default=".", help="repository root (notes file and artifacts/figures are read from here)")
+    s.set_defaults(func=cmd_deck)
 
     from . import cli_train
 
