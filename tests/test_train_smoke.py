@@ -160,7 +160,7 @@ def test_cli_help_and_end_to_end(tmp_path, capsys):
     for cmd in (
         "source-info", "make-synthetic-fixture", "index-labels", "audit", "split", "extract", "md5", "fetch-regions",
         "train", "baselines", "evaluate", "compare", "figures", "infer", "model-summary", "confound-check", "tune",
-        "error-gallery",
+        "error-gallery", "presentation-figures",
     ):
         if cmd == "source-info":
             assert main([cmd]) == 0

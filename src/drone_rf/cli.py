@@ -219,6 +219,20 @@ def cmd_deck(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_presentation_figures(args: argparse.Namespace) -> int:
+    """Write the deck's example spectrograms (needs the image sample) and confound charts."""
+    from .presentation_figures import confound_figures, example_figures
+
+    written = confound_figures(args.results_dir, args.out)
+    if Path(args.image_dir).is_dir():
+        written += example_figures(args.image_dir, args.out)
+    else:
+        print(f"no image sample at {args.image_dir}: example spectrograms skipped (the committed ones are kept)")
+    for path in written:
+        print("wrote", path)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="drone_rf", description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -286,6 +300,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", default="docs/presentation/drone_rf_deck.pptx")
     s.add_argument("--root", default=".", help="repository root (notes file and artifacts/figures are read from here)")
     s.set_defaults(func=cmd_deck)
+
+    s = sub.add_parser("presentation-figures", help="example spectrograms and confound charts for the deck")
+    s.add_argument("--image-dir", default="data/selected", help="image sample; example figures are skipped if missing")
+    s.add_argument("--results-dir", default="artifacts/results")
+    s.add_argument("--out", default="artifacts/figures/presentation")
+    s.set_defaults(func=cmd_presentation_figures)
 
     from . import cli_train
 

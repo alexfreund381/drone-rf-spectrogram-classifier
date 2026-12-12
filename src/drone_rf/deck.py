@@ -775,22 +775,20 @@ def s01_title(c: Ctx, title: str):
         for r in para.runs:
             r.font.size = Pt(18)
             r.font.color.rgb = _rgb(col)
-    drone = c.thumb("errors/c1_scratch_cnn_all_snr_val/snr_+16db.png", 0, "drone.png")
-    background = c.thumb("errors/c1_scratch_cnn_all_snr_val/snr_-06db.png", 0, "background.png")
+    drone = c.fig("presentation/example_drone.png")
+    background = c.fig("presentation/example_background.png")
     x0, size = 8.35, 2.25
-    for i, (img, lab, cap, col) in enumerate([(drone, "drone_rf", "+16 dB", BLUE),
-                                              (background, "background_rf", "−6 dB", GREY)]):
+    for i, (img, lab, cap, col) in enumerate([(drone, "drone_rf", "FutabaT14, +20 dB", BLUE),
+                                              (background, "background_rf", "Wi-Fi/Bluetooth, +20 dB", GREY)]):
         top = 1.05 + i * 2.95
         s.shapes.add_picture(str(img), _in(x0), _in(top), _in(size), _in(size))
         add_text(s, x0 + size + 0.3, top + 0.05, 2.3, 0.4, lab, 16, INK, bold=True, font=MONO)
         add_text(s, x0 + size + 0.3, top + 0.45, 2.3, 0.4, cap, 13, MUTED)
         add_box(s, x0, top + size + 0.08, 0.6, 0.05, fill=col)
-    add_text(s, x0 - 0.12, 7.0, 4.8, 0.3, "Validation images, taken from the error gallery", 10, MUTED, italic=True)
+    add_text(s, x0 - 0.12, 7.0, 4.8, 0.3, "Dataset images: Kraft et al. 2026, CC BY 4.0", 10, MUTED, italic=True)
     c.deck_notes += [
-        "The two images are validation images cut from the scratch CNN's error gallery "
-        "(artifacts/figures/errors/c1_scratch_cnn_all_snr_val/snr_+16db.png, sample 2409, and snr_-06db.png, "
-        "sample 11519). Both were misclassified by the scratch CNN, so they are not typical examples. The notes "
-        "file asks for a pair from the visualization.py gallery; swap them in when the extracted images are at hand.",
+        "The two images are clear high-SNR examples from our image sample (samples 1335 and 10006), made by "
+        "python -m drone_rf.cli presentation-figures.",
         "Replace [names] with the team's names.",
     ]
     return s
@@ -809,7 +807,7 @@ def s02_spectrogram(c: Ctx, title: str):
         add_text(s, x + 0.2, Y0 + 0.75, w - 0.4, 0.5, sub, 14, MUTED)
         if i < len(steps) - 1:
             arrow(s, x + w + 0.08, Y0 + 0.72, x + w + gap - 0.08, Y0 + 0.72, color=BLUE, width=2.25)
-    img = c.thumb("errors/c1_scratch_cnn_all_snr_val/snr_+16db.png", 0, "drone.png")
+    img = c.fig("presentation/example_drone.png")
     size = 3.0
     s.shapes.add_picture(str(img), _in(X0), _in(3.75), _in(size), _in(size))
     add_text(s, X0 + size + 0.45, 3.85, 8.2, 0.5, [[("Bright", {"bold": True, "color": INK}),
@@ -818,13 +816,12 @@ def s02_spectrogram(c: Ctx, title: str):
              "Like sheet music shows which notes sound when, a spectrogram shows which radio frequencies are "
              "active when. Each drone system leaves its own pattern of short bursts.", 18, BODY)
     add_text(s, X0 + size + 0.45, 5.75, 8.2, 0.6, [[("drone_rf", {"font": MONO, "color": INK}),
-                                                    (" validation image at +16 dB (from the error gallery)", {})]],
+                                                    (" image at +20 dB (FutabaT14 remote control)", {})]],
              13, MUTED)
     add_text(s, X0 + size + 0.45, 6.15, 8.2, 0.6,
              "Axes are left unlabelled until the orientation is confirmed from the paper (UNKNOWN).", 13, MUTED,
              italic=True)
-    c.deck_notes.append("The notes file asks for an annotated spectrogram (TO CREATE). The slide shows the four "
-                        "steps as a diagram and one real validation image without axis labels.")
+    c.deck_notes.append("The slide shows the four steps as a diagram and one real image without axis labels.")
     return s, "CLAIMED (dataset README) · axes UNKNOWN"
 
 
@@ -844,9 +841,7 @@ def s03_data(c: Ctx, title: str):
     add_text(s, X0, Y0 + 0.44 * 9 + 0.2, 7.6, 0.6,
              "Source: Zenodo, CC BY 4.0, Glüge et al. 2026. The dataset was published with a paper on object "
              "detection; we reuse its images and automatic boxes to define a yes/no label per image.", 13, MUTED)
-    placeholder_frame(s, 8.7, Y0, 4.03, 4.5,
-                      "one example image per tag (needs the extracted image subset; visualization.py gallery)")
-    c.deck_notes.append("Example images per tag are TO CREATE in the notes file; a dashed frame marks the spot.")
+    picture_fit(s, c.fig("presentation/examples_by_tag.png"), 8.7, Y0 - 0.1, 4.03, 4.85)
     return s, "counts VERIFIED · docs/DATASET_AUDIT.md §2 · tag meanings CLAIMED"
 
 
@@ -867,9 +862,9 @@ def s04_copies(c: Ctx, title: str):
         [("Usable: ", {"bold": True, "color": INK}), ("8,562 drone and 3,942 background source samples.", {})],
         [("Count independent recordings, not files.", {"bold": True, "color": BLUE})],
     ], 18, BODY, spacing=10)
-    placeholder_frame(s, 7.75, 4.0, 4.98, 2.65, "one source sample shown at five SNR levels "
-                      "(needs the extracted image subset)")
-    c.deck_notes.append("The five-SNR strip is TO CREATE in the notes file; a dashed frame marks the spot.")
+    picture_fit(s, c.fig("presentation/snr_strip.png"), 7.75, 4.0, 4.98, 2.2)
+    add_text(s, 7.75, 6.25, 4.98, 0.5, "One Taranis recording at five of its 26 noise levels", 12, MUTED,
+             italic=True, align="c")
     return s, "VERIFIED · docs/DATASET_AUDIT.md §1–2"
 
 
@@ -1001,20 +996,23 @@ def s08_confound(c: Ctx, title: str):
         add_text(s, x + 0.3, Y0, half - 0.4, 0.75, [[(cls, {"font": MONO, "color": INK, "bold": True}),
                                                      ("  recorded in an " if i == 0 else "  recorded in a ", {}),
                                                      (where, {"bold": True, "color": INK})]], 19, BODY, anchor="m")
-    right = val_pill(s, X0, 3.05, "VALIDATION ONLY · scratch CNN only")
-    del right
-    w3 = (CW - 0.6) / 3
-    cards = [("160.9 vs 128.5", "Background images are brighter than drone images at high SNR (brightness at +20 dB)."),
-             ("98.8%", "With every drone burst painted over, the CNN still says “drone” this often at high SNR."),
-             ("−10 to −4 dB", "In this range, hiding the bursts does remove the detections.")]
-    for i, (num, lab) in enumerate(cards):
-        stat_card(s, X0 + i * (w3 + 0.3), 3.55, w3, 2.05, num, lab, color=BLUE if i else ORANGE, number_size=30,
-                  label_size=16)
-    takeaway(s, 5.85, 0.85, [[("The model may partly learn the room. ", {"bold": True}),
-                              ("This is the main limitation of the dataset, and we state it ourselves.", {})]],
+    charts = [("presentation/brightness_by_snr.png", "Training images",
+               [[("Background is brighter at high SNR: ", {"bold": True, "color": INK}),
+                 ("160.9 vs 128.5 at +20 dB; the gap closes as noise is added.", {})]]),
+              ("presentation/hidden_burst_by_snr.png", "VALIDATION ONLY · scratch CNN trained on clean images",
+               [[("Bursts painted over, the CNN still says “drone” ", {"bold": True, "color": INK}),
+                 ("98.8% of the time at high SNR. From −10 to −4 dB hiding them does remove the detections.", {})]])]
+    for i, (rel, pill, caption) in enumerate(charts):
+        x = X0 + i * (half + 0.3)
+        if i:
+            val_pill(s, x, 2.85, pill)
+        else:
+            add_text(s, x, 2.82, half, 0.3, pill, 13, MUTED)
+        picture_fit(s, c.fig(rel), x, 3.2, half, 2.15)
+        add_text(s, x, 5.38, half, 0.55, caption, 13, BODY)
+    takeaway(s, 6.0, 0.8, [[("The model may partly learn the room. ", {"bold": True}),
+                            ("This is the main limitation of the dataset, and we state it ourselves.", {})]],
              bar=VERMILLION, size=17)
-    c.deck_notes.append("The notes file lists two charts as TO CREATE (brightness by SNR, hidden-burst recall by "
-                        "SNR); the slide shows the three numbers the notes file gives instead.")
     return s, "VALIDATION ONLY · docs/CONFOUNDS_AND_LIMITATIONS.md §8"
 
 
@@ -1142,11 +1140,12 @@ def s11_resnet(c: Ctx, title: str):
     y = 5.8
     add_box(s, X0, y, CW, 1.05, fill=PANEL)
     right = val_pill(s, X0 + 0.25, y + 0.18)
-    add_text(s, right + 0.2, y + 0.2, 5, 0.3, "validation macro-F1 while training the pretrained ResNet18", 13, MUTED)
+    add_text(s, right + 0.2, y + 0.2, 8, 0.3,
+             "validation macro-F1 while training the final ResNet18 (all noise levels, Colab)", 13, MUTED)
     add_text(s, X0 + 0.25, y + 0.56, CW - 0.5, 0.45, [
-        [("3 head-only epochs: ", {}), ("0.989", {"bold": True, "color": BLUE}),
-         ("   ·   first fine-tuning epoch: ", {}), ("1.000", {"bold": True, "color": BLUE}),
-         ("   ·   stopped after 6 fine-tuning epochs, kept epoch 5", {})]], 17, BODY)
+        [("after 2 head-only epochs: ", {}), ("0.911", {"bold": True, "color": BLUE}),
+         ("   ·   first fine-tuning epoch: ", {}), ("0.949", {"bold": True, "color": BLUE}),
+         ("   ·   kept epoch 7 of 8: ", {}), ("0.979", {"bold": True, "color": BLUE})]], 17, BODY)
     c.deck_notes.append("The block diagram is a generic residual block (two 3×3 convolutions with a skip "
                         "connection), drawn with native shapes; ResNet18 stacks eight of them.")
     return s, "VALIDATION ONLY · docs/RESULTS.md"
@@ -1155,9 +1154,10 @@ def s11_resnet(c: Ctx, title: str):
 def s12_training(c: Ctx, title: str):
     s = _new_slide(c.prs, "Two Figures", title)
     gw = (CW - 0.3) / 2
-    items = [("val_snr10to20/a1_scratch_cnn_curves.png", "Scratch CNN", "18 epochs, best at epoch 13, 43 minutes on CPU"),
-             ("val_snr10to20/b1_resnet18_pretrained_curves.png", "Pretrained ResNet18",
-              "9 epochs, best at epoch 5, 24 minutes")]
+    items = [("val_all_snr_colab/c1_scratch_cnn_all_snr_curves.png", "Scratch CNN",
+              "10 epochs, kept epoch 10, 2.9 minutes on a Colab GPU"),
+             ("val_all_snr_colab/c1b_resnet18_all_snr_curves.png", "Pretrained ResNet18",
+              "2 head-only + 6 fine-tuning epochs, kept epoch 7, 2.8 minutes")]
     for i, (rel, name, sub) in enumerate(items):
         x = X0 + i * (gw + 0.3)
         right = val_pill(s, x, Y0)
@@ -1165,10 +1165,7 @@ def s12_training(c: Ctx, title: str):
         add_text(s, x, Y0 + 0.42, gw, 0.3, sub, 14, MUTED)
         picture_fit(s, c.fig(rel), x, Y0 + 0.8, gw, 2.75)
     takeaway(s, 5.75, 0.9, [[("All choices were made on validation data; ", {"bold": True}),
-                             ("the test set is used once, at the end.", {})]], bar=VERMILLION, size=18)
-    c.deck_notes.append("Check before presenting: the notes file's 'remember' line for this slide still says the test "
-                        "set was not evaluated yet (as of 2026-12-06). It was evaluated once on 2026-12-10 "
-                        "(slides 13–15 and 17), so the slide itself only says it is used once, at the end.")
+                             ("the test set was used once, at the end.", {})]], bar=VERMILLION, size=18)
     return s, "VALIDATION ONLY · docs/RESULTS.md"
 
 

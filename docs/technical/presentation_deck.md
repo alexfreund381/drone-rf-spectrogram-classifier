@@ -53,6 +53,25 @@ from `docs/presentation/PRESENTATION_NOTES.md`, and figures come from `artifacts
    stating the point (slides 14, 15 and 16). There the headline is the notes file's "one thing to remember"
    sentence, shortened for slide 16; the speaker notes give the notes-file title.
 
+## Figures made for the deck
+
+Most figures come from the training and evaluation commands. Six are made only for the deck, by
+`python -m drone_rf.cli presentation-figures` (`src/drone_rf/presentation_figures.py`, tested in
+`tests/test_presentation_figures.py`), into `artifacts/figures/presentation/`:
+
+| File | Slide | Made from |
+|---|---|---|
+| `example_drone.png`, `example_background.png` | 1, 2 | Two clear +20 dB images from the image sample (samples 1335 and 10006) |
+| `examples_by_tag.png` | 3 | One high-SNR image per source tag (stems fixed in the code) |
+| `snr_strip.png` | 4 | Taranis sample 6894 at +20, +6, 0, −16 and −30 dB |
+| `brightness_by_snr.png` | 8 | `artifacts/results/intensity_by_class_and_snr_train.csv` |
+| `hidden_burst_by_snr.png` | 8 | `artifacts/results/masked_bursts_a1_scratch_cnn_val_all_snr.json` |
+
+The four example figures need the image sample in `data/selected/`; without it the command skips them
+and keeps the committed copies. They contain downscaled dataset images (400 px or smaller), credited on
+the slides (Kraft et al. 2026, CC BY 4.0), like the error-gallery figures. The examples were chosen as
+clear high-SNR images, not by how the models scored them.
+
 ## How to run it
 
 From the repository root, with the `deck` extra installed (`pip install -e ".[deck]"`; `.[dev]` also

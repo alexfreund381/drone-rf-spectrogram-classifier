@@ -37,7 +37,8 @@ drones.
 - Title, team names
 - One drone spectrogram next to one background spectrogram
 
-**Visual:** TO CREATE: side-by-side pair from the extracted subset (`visualization.py` gallery).
+**Visual:** `artifacts/figures/presentation/example_drone.png` (FutabaT14, +20 dB) and
+`example_background.png` (Wi-Fi/Bluetooth, +20 dB), from `python -m drone_rf.cli presentation-figures`.
 
 **Say:** Drones and their controllers communicate by radio. We asked whether a neural network can
 recognize that radio traffic in an image and tell it apart from everyday Wi-Fi and Bluetooth. We built
@@ -76,7 +77,7 @@ background RF.
 - Wi-Fi/Bluetooth → `background_rf`
 - Source: Zenodo, CC BY 4.0, Glüge et al. 2026
 
-**Visual:** TO CREATE: one example image per tag.
+**Visual:** `artifacts/figures/presentation/examples_by_tag.png` (one high-SNR example per tag).
 
 **Say:** The dataset was published with a paper on object detection. We reuse its images and automatic
 box annotations to define a yes/no label per image.
@@ -98,7 +99,8 @@ background 3,942.
 - 333,164 images = 12,814 source samples × 26 noise levels
 - Usable: 8,562 drone and 3,942 background source samples
 
-**Visual:** TO CREATE: one sample shown at five SNR levels.
+**Visual:** `artifacts/figures/presentation/snr_strip.png` (Taranis sample 6894 at +20, +6, 0, −16 and
+−30 dB).
 
 **Say:** Every recording appears at 26 noise levels. That is useful for studying robustness, but it is
 not 26 times more evidence. All our counts separate images from independent samples.
@@ -182,11 +184,17 @@ building; the model may partly learn the room.
 - With every drone burst painted over, the CNN still says "drone" 98.8% of the time at high SNR
 - Between −10 and −4 dB hiding the bursts does remove the detections
 
-**Visual:** TO CREATE: brightness-by-SNR lines from `artifacts/results/intensity_by_class_and_snr_train.csv`;
-hidden-burst recall by SNR from `masked_bursts_a1_scratch_cnn_val_all_snr.json`.
+**Visual:** `artifacts/figures/presentation/brightness_by_snr.png` (from
+`artifacts/results/intensity_by_class_and_snr_train.csv`) and `hidden_burst_by_snr.png` (from
+`artifacts/results/masked_bursts_a1_scratch_cnn_val_all_snr.json`).
 
-**Say:** This is the main limitation of the dataset and we want to state it ourselves. Here is how we
-measured how much it matters.
+**Say:** This is the main limitation of the dataset and we want to state it ourselves. The drone systems
+were recorded in an anechoic chamber, a room without echoes, and the background in a university
+building, so drone versus background is also chamber versus building. The left chart shows that at high
+SNR the background images are simply brighter, and the gap closes as noise is added. On the right we
+painted over every annotated drone burst and asked a CNN trained on clean images again: at high SNR it
+still said drone almost every time, so it was not looking at the bursts. Only between about −10 and
+−4 dB did hiding the bursts remove its detections.
 
 **Likely question:** Then what is the result worth? → Q&A "Isn't your model just learning which room…"
 
@@ -203,7 +211,15 @@ measured how much it matters.
 **The one thing the audience should remember:** Early layers find edges and blobs; deeper layers
 combine them into burst patterns.
 
-**Visual:** TO CREATE: convolution/pooling schematic.
+**Visual:** a small worked example drawn with native shapes (an 8×8 pattern, a 3×3 vertical-line filter,
+ReLU, 2×2 max pooling).
+
+**Say:** A convolution layer slides small 3 by 3 filters over the image. At each position the filter
+gives a score for how well the patch underneath matches its pattern, which produces a feature map; here
+a vertical-line filter lights up exactly where the bright burst is. The network learns the filter values
+itself during training. Pooling then keeps only the strongest response in each 2 by 2 block, which
+halves the image and makes the network care less about exactly where a pattern is. Early layers find
+edges and streaks; deeper layers combine them into patterns like a series of bursts.
 
 **Evidence:** n/a (concept)
 
@@ -215,6 +231,13 @@ pretrained weights.
 **On the slide:**
 - 224×224 → 112 → 56 → 28 → 14, channels 32 → 64 → 128 → 256, then average pooling and 2 outputs
 - 388,834 parameters (ResNet18 has 11,177,538)
+
+**Say:** Our own network has four stages. Each applies 3 by 3 filters, batch normalisation to keep
+training stable, a ReLU, and max pooling that halves the image: 224 pixels wide becomes 112, 56, 28 and
+finally 14, while the number of feature maps grows from 32 to 256. Average pooling turns those maps into
+256 numbers and a final layer gives two scores, drone and background. It has about 389 thousand
+parameters, all random at the start: no pretrained weights anywhere. We train it with cross-entropy loss
+and the AdamW optimiser, and keep the epoch that scores best on validation data.
 
 **Evidence:** VERIFIED, output of `python -m drone_rf.cli model-summary`
 
@@ -230,17 +253,39 @@ last layer, train the head, then fine-tune.
 
 **Likely question:** Why would photo features help on spectrograms? → Q&A "Why two models…"
 
-**Evidence:** 3 head-only epochs reached 0.989 validation macro-F1; the first fine-tuning epoch reached
-1.000; training stopped after 6 fine-tuning epochs and kept epoch 5 (VALIDATION ONLY, `docs/RESULTS.md`)
+**Say:** ResNet18 is a standard 18-layer network. Its trick is the skip connection: each block adds its
+input back to its output, so the block only has to learn a correction, which makes deep networks much
+easier to train. It was pretrained on ImageNet photos, so its early layers already detect edges and
+textures. We copy our grayscale image into three channels, replace the last layer with a new two-class
+layer, and first train only that layer with everything else frozen. Then we unfreeze the whole network
+and fine-tune it gently, at a ten times smaller learning rate, stopping when validation stops improving.
+For the final model that meant 2 head-only epochs and then fine-tuning, keeping epoch 7 of 8.
+
+**Evidence:** final model (C1b, all noise levels, Colab): validation macro-F1 0.911 after 2 head-only
+epochs, 0.949 after the first fine-tuning epoch, best 0.979 at epoch 7 of 8
+(`artifacts/runs_colab/c1b_resnet18_all_snr/epochs.jsonl`). Earlier clean-image run (B1): 3 head-only
+epochs reached 0.989; the first fine-tuning epoch reached 1.000; training stopped after 6 fine-tuning
+epochs and kept epoch 5 (VALIDATION ONLY, `docs/RESULTS.md`)
 
 ## Slide 12: How we trained and chose settings without touching the test set
 
 **The one thing the audience should remember:** All choices were made on validation data; the test set
-is used once, at the end (not evaluated yet, as of 2026-12-06).
+was used once, at the end (2026-12-10).
 
-**Visual:** `artifacts/figures/val_snr10to20/a1_scratch_cnn_curves.png` and `b1_resnet18_pretrained_curves.png`.
+**Visual:** the final models' curves, `artifacts/figures/val_all_snr_colab/c1_scratch_cnn_all_snr_curves.png`
+and `c1b_resnet18_all_snr_curves.png`.
 
-**Evidence:** scratch CNN: 18 epochs, best at epoch 13, 43 minutes on CPU (`docs/RESULTS.md`). ResNet18: 9 epochs, best at epoch 5, 24 minutes
+**Say:** These are the training curves of our two final models, both trained on images at all noise
+levels. Each epoch we measured loss and accuracy on the validation set and kept the best epoch: epoch 10
+for the scratch CNN and epoch 7 for ResNet18. Each run took about three minutes on a Colab GPU. Nothing
+here looked at the test set. One lesson came before these runs: trained on clean images only, the same
+scratch CNN reached just 0.713 accuracy on noisy validation images, so training on all noise levels was
+the biggest single improvement in the project.
+
+**Evidence:** final runs on Colab (`artifacts/runs_colab/<run>/meta.json`): scratch CNN 10 epochs, kept
+epoch 10, 2.9 minutes; ResNet18 2 head-only + 6 fine-tuning epochs, kept epoch 7, 2.8 minutes. Earlier
+laptop runs on clean images: scratch CNN 18 epochs, best at epoch 13, 43 minutes on CPU; ResNet18 9
+epochs, best at epoch 5, 24 minutes (`docs/RESULTS.md`)
 
 ## Slide 12a: We tuned one thing at a time, and logged every run
 
@@ -451,12 +496,24 @@ show, and what can it not show?" (Part 6)
 - Also does not show yet: why ResNet18 is better (pretraining or
   architecture), or what C1b uses (the hidden-burst test was run for the scratch CNN, not for C1b)
 
+**Say:** What we can claim: on these recordings, these six drone systems can be told apart from this
+background very accurately, even with a lot of added noise, and the pretrained ResNet18 did better than
+our own network once both were trained on noisy images. What we cannot claim: anything about real-world
+drone detection, unknown drone types, or where a transmitter is. Because the classes were recorded in
+different rooms, part of what the models learn may be the room. We also do not know whether ResNet18 wins
+because of pretraining or its architecture, and the labels were drawn automatically, not by people.
+
 **Evidence:** limitations are known now (`docs/CONFOUNDS_AND_LIMITATIONS.md`); findings from validation
 data and the one test evaluation (2026-12-10) in `docs/RESULTS.md`
 
 ## Slide 18: Live demo and questions
 
 **On the slide:** one command classifying a prepared spectrogram.
+
+**Say:** For the demo we run our command-line tool on one spectrogram the model has never seen. It
+prints which class the pretrained ResNet18 thinks it is and its two scores. If the live demo is not
+possible, we open the results notebook instead: it rebuilds every chart in this talk from the saved
+results in a few seconds. Then we take questions.
 
 **Evidence:** `PLACEHOLDER — infer.py` (needs the final ResNet18 `best.pt` from Colab, which is not in git)
 
