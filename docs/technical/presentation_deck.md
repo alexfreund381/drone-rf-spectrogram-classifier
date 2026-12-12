@@ -137,6 +137,7 @@ folder, then checks:
   model names under the figures. Larger figure fonts and display names would be a change to
   `visualization.py` and `error_gallery.py`.
 - Speaker names are not in the deck (TBD in the notes file), and the title slide says "Team: [names]".
-- Slide 18's live demo is a placeholder until the final ResNet18 `best.pt` is available; the backup is
-  `notebooks/results_walkthrough.ipynb`.
+- Slide 18 shows the demo command (`python -m drone_rf.cli demo`), not its output: the output is shown
+  live in the terminal. Setup is in [../presentation/LIVE_DEMO.md](../presentation/LIVE_DEMO.md); the
+  backup is `notebooks/results_walkthrough.ipynb`.
 - The render check uses LibreOffice; PowerPoint may break a line differently in a few places.

@@ -1,0 +1,146 @@
+# Live demo: setup and rehearsal (slide 18)
+
+For whoever runs the demo on 2026-12-15. Follow it once on your own laptop **before** the day; the
+rehearsal is what makes the live run safe. Everything here uses commands that ran on the development
+server on 2026-12-12 (output pasted below). It has not yet been run on a teammate's laptop (PENDING).
+
+## What the demo shows, in one sentence
+
+The final pretrained ResNet18 (C1b) reads three spectrogram images it has never trained on (all three
+are from the test split) and says, for each, whether drone RF is present, with a score, in about a
+second or less per image on a CPU.
+
+**What it does not show:** detection of a real drone in the room, other drone types, or anything
+about location. The images are prepared spectrogram PNGs from the dataset, not live radio input.
+Three images are an illustration, not evidence; the evidence is the test table on slides 13–15.
+
+## One-time setup (about 10 minutes, needs internet)
+
+From a terminal, in the folder where you want the project:
+
+```
+git clone https://github.com/alexfreund381/drone-rf-spectrogram-classifier
+cd drone-rf-spectrogram-classifier
+python -m venv .venv
+.venv\Scripts\activate            # Windows;  on macOS/Linux: source .venv/bin/activate
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+pip install -e .
+python -m drone_rf.cli download-models
+```
+
+`download-models` fetches five files from the GitHub Release
+[`models-v1`](https://github.com/alexfreund381/drone-rf-spectrogram-classifier/releases/tag/models-v1)
+and checks each one's SHA-256 fingerprint:
+
+```
+downloaded runs/models-v1/c1b_resnet18_all_snr.pt  sha256 ok
+downloaded runs/models-v1/c1_scratch_cnn_all_snr.pt  sha256 ok
+downloaded data/demo/IQdata_sample4058_target1_snr12db.png  sha256 ok
+downloaded data/demo/IQdata_sample9382_labnoise_snr8db.png  sha256 ok
+downloaded data/demo/IQdata_sample3217_target1_snr-30db.png  sha256 ok
+```
+
+About 47 MB in total (the ResNet18 file is 45 MB). Running it again prints `present` and downloads
+nothing. `runs/` and `data/` are git-ignored, so nothing here can be committed by accident.
+
+## The demo command
+
+```
+python -m drone_rf.cli demo
+```
+
+Output on the development server (2026-12-12, CPU only):
+
+```
+== pretrained ResNet18: classifying 3 spectrogram(s)
+
+IQdata_sample4058_target1_snr12db.png   (file name says: DRONE RF, SNR +12 dB)
+  model says: DRONE RF   correct   (974 ms)
+  drone score 1.000 [##############################]
+
+IQdata_sample9382_labnoise_snr8db.png   (file name says: BACKGROUND (Wi-Fi/Bluetooth), SNR +8 dB)
+  model says: BACKGROUND (Wi-Fi/Bluetooth)   correct   (1494 ms)
+  drone score 0.000 [..............................]
+
+IQdata_sample3217_target1_snr-30db.png   (file name says: DRONE RF, SNR -30 dB)
+  model says: DRONE RF   correct   (1179 ms)
+  drone score 1.000 [##############################]
+
+3 image(s); 3 of 3 match the class in the file name.
+Model: pretrained ResNet18 from c1b_resnet18_all_snr.pt (loaded in 2.0 s; trained at commit de6ba4b, split ddfcbce03785a3af).
+The model sees only the pixels; the file name is shown for comparison. Scores are uncalibrated.
+```
+
+The whole command took 11 s there, most of it starting Python and PyTorch. The same three images took
+51–117 ms each when run inside the results notebook on the same server (section 13), so most of the
+per-image time above is a cold start. Your laptop's time is UNKNOWN until you rehearse; write it down.
+
+**Optional second act (the hard case):** run the scratch CNN on the same images.
+
+```
+python -m drone_rf.cli demo --checkpoint runs/models-v1/c1_scratch_cnn_all_snr.pt
+```
+
+It scores the −30 dB drone at **0.542**, barely over the 0.5 line, where ResNet18 gives 1.000. That is
+slide 15's message (ResNet18's lead is at the noisiest levels) on one image. Do not claim more from one
+image than that.
+
+## What to say while it runs
+
+1. "These three images come from the test split; neither model trained on them."
+2. Open `data/demo/IQdata_sample3217_target1_snr-30db.png` in an image viewer first: "This one is a
+   drone at −30 dB. You cannot see it. Let's see what the model says."
+3. After the output: "The file name gives the true answer for you; the network only got the pixels.
+   The score is not a calibrated probability."
+
+## The three demo images
+
+Chosen on 2026-12-12 from the test-split images in a 50 MB byte range of the archive (fetched with
+`fetch-regions`; 29 of its 166 images were test images). One easy drone, one easy background, and one
+drone at −30 dB, the noise level where both models make most of their mistakes. Their scores here are
+the same as in the saved Colab test predictions (`artifacts/runs_colab/<run>/predictions_test.csv`)
+to at least four decimal places, so the laptop gives the same answers as the evaluation did
+(VERIFIED 2026-12-12).
+
+| Image | True class (from the file name) | C1b drone score | C1 drone score |
+|---|---|---|---|
+| `IQdata_sample4058_target1_snr12db.png` | drone, +12 dB | 1.000 | 1.000 |
+| `IQdata_sample9382_labnoise_snr8db.png` | background, +8 dB | 0.000 | 0.000 |
+| `IQdata_sample3217_target1_snr-30db.png` | drone, −30 dB | 1.000 | 0.542 |
+
+They are dataset images (CC BY 4.0, Kraft et al. 2026, https://doi.org/10.5281/zenodo.21428081), so
+they are attached to the release, never committed to git.
+
+**Want other images?** Any dataset PNG works: `python -m drone_rf.cli demo --images <file or folder>`.
+To get more without the 101 GB archive, fetch one small byte range. This exact command fetches the
+50 MB range the three demo images came from (166 images):
+
+```
+python -m drone_rf.cli fetch-regions --output data/more_demo --regions 1 --phase 0.0416666667 --region-mb 48 --image-region-end 100792909312
+```
+
+Those images can come from any split. Only use test-split images for the demo (check the name in
+`artifacts/runs_colab/c1b_resnet18_all_snr/predictions_test.csv`): a training image would show the
+model something it has already seen.
+
+## Rehearsal checklist (do it the day before, on the laptop you will present from)
+
+- [ ] Setup done, `download-models` printed `sha256 ok` five times.
+- [ ] `python -m drone_rf.cli demo` printed three `correct` lines; time it.
+- [ ] Turn Wi-Fi **off** and run the demo again. It should work offline: `demo` downloads nothing,
+  and the ResNet18 is rebuilt from the checkpoint file, not from the internet (`load_checkpoint`).
+- [ ] Terminal font large enough to read from the back (zoom to about 20 pt), dark text on light
+  background, the terminal already in the project folder with `.venv` active.
+- [ ] Run the demo once just before the talk so Python's files are cached and the first run is fast.
+- [ ] Backup open in a browser tab or Jupyter: `notebooks/results_walkthrough.ipynb`. If anything fails
+  live, say so, switch to the notebook, and move on.
+
+## If something goes wrong
+
+| Symptom | Fix |
+|---|---|
+| `not found: runs/models-v1/...` | Run `python -m drone_rf.cli download-models` (needs internet), from the repository root |
+| `refused: ... SHA-256 ... does not match` | The download was cut off or changed. Run `download-models` again; if it repeats, tell the team |
+| `ModuleNotFoundError: drone_rf` | The `.venv` is not active, or `pip install -e .` was not run |
+| It is very slow | First run after a restart loads PyTorch from disk; run it once before the talk |
+| Anything else | Switch to the backup notebook; do not debug in front of the class |

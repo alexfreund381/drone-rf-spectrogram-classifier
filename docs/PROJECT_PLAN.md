@@ -95,7 +95,9 @@ State of `main` after PR #1 (commit `de6ba4b`) plus the Colab results of 2026-12
 | Test split | **Used once per chosen model, 2026-12-10** (Colab, device `cuda`, torch 2.14.1+cu130, GPU model not recorded; commit `cfb96d1`; one line in each run's `test_evaluations.log`). VERIFIED, 1,541 images, 98 groups: C1b accuracy 0.990, macro-F1 0.989 (0.980–0.994), 15 errors; C1 accuracy 0.962, macro-F1 0.956 (0.939–0.968), 58 errors; both 98/98 groups. C1b's lead is mostly at −30 to −26 dB. [RESULTS.md](RESULTS.md) "Test results"; files in `artifacts/results/` and `artifacts/runs_colab/` |
 | Main findings so far | At SNR ≥ 0 dB a 39-number brightness baseline separates the classes perfectly; neither network beats it there, and both ignore the drone bursts at high SNR. Trained on clean images only, the pretrained ResNet18 is no better on noisy images than the scratch CNN. Trained on all SNR levels, the scratch CNN reaches 0.962 validation accuracy (0.966 on Colab), beats the like-for-like brightness baseline (0.911), and depends on the drone bursts. Trained the same way on Colab, the pretrained ResNet18 is better still (macro-F1 0.979 against 0.961, one seed each, intervals barely overlap). No single tuning change helped the scratch CNN at a 6-epoch budget. The one test evaluation confirms the ranking (test macro-F1 0.989 against 0.956). See RESULTS.md |
 | Results notebook | **Added 2026-12-12**: `notebooks/results_walkthrough.ipynb` reads only committed result files, trains nothing, and runs end-to-end in about 10 s on the laptop CPU. Committed with its outputs; `tests/test_results_notebook.py` executes it on every test run. It displays the saved test results and never evaluates the test split again |
-| Slide deck | **Built 2026-12-12**: `docs/presentation/drone_rf_deck.pptx`, 20 slides (a "what we would do next" slide and the motivation line were added 2026-12-12) in the "Lecture Light" look the team picked, made by `python -m drone_rf.cli deck` from PRESENTATION_NOTES.md and `artifacts/figures/`. `tests/test_deck.py` checks slide count, layouts, speaker notes, and that every number on a slide is in the notes file. Still open: speaker names, the example-image figures marked "Figure to add" (slides 3 and 4), spoken text for slides 9–12, 17 and 18, and the live demo ([technical/presentation_deck.md](technical/presentation_deck.md)) |
+| Slide deck | **Built 2026-12-12**: `docs/presentation/drone_rf_deck.pptx`, 20 slides (a "what we would do next" slide and the motivation line were added 2026-12-12) in the "Lecture Light" look the team picked, made by `python -m drone_rf.cli deck` from PRESENTATION_NOTES.md and `artifacts/figures/`. `tests/test_deck.py` checks slide count, layouts, speaker notes, and that every number on a slide is in the notes file. Example spectrograms (slides 1–4) and spoken text for every slide added 2026-12-12; slide 18 shows the real demo command (`python -m drone_rf.cli demo`). Still open: speaker names ([technical/presentation_deck.md](technical/presentation_deck.md)) |
+| Trained models published | **Done 2026-12-12**: GitHub Release [`models-v1`](https://github.com/alexfreund381/drone-rf-spectrogram-classifier/releases/tag/models-v1) holds the C1b and C1 checkpoints (unchanged Colab `best.pt` files) and three test-split demo images; `python -m drone_rf.cli download-models` fetches them and checks SHA-256 (VERIFIED, [technical/release_and_demo.md](technical/release_and_demo.md)) |
+| Live demo | **Ready to rehearse 2026-12-12**: `python -m drone_rf.cli demo` classifies the three demo images with C1b (3 of 3 correct; scores equal the saved test predictions). Run on the development server only; a rehearsal on the presenting laptop is PENDING ([presentation/LIVE_DEMO.md](presentation/LIVE_DEMO.md)) |
 | CI workflow | `.github/workflows/ci.yml`; passing on GitHub for the recent commits (checked 2026-12-12) |
 | Presentation length, grading rubric beyond the assignment steps | UNKNOWN — not in the assignment text we have |
 
@@ -119,8 +121,8 @@ but enough signal to classify; solves a problem someone cares about.
 | 4a | Tune data transforms/augmentation, log how loss/accuracy changed | `augment` tuning set (crop, time/frequency masking, combined), one logged row per run | `configs/tuning/`, `docs/EXPERIMENTS.md`, RESULTS.md Table 5 | Done on Colab (T0–T4): no change beat the baseline |
 | 4b | Tune training/optimisation hyperparameters, log the effect | `hparams` tuning set (learning rate, weight decay, batch size) | same | Done on Colab (T5–T8): no change beat the baseline |
 | 4c | Analyse where the model makes errors | Per-SNR and per-family results, hidden-burst test (done for A1, B1, C1); error gallery by SNR and error kind (C1, C1b) | `docs/RESULTS.md`, `artifacts/figures/errors/` | Done for C1 and C1b; hidden-burst test for C1b and the control **not run** |
-| 5 | Prototype submitted in a form agreed with the instructor | This repository (CLI + configs + docs), the Colab training notebook, and the results notebook that runs end-to-end anywhere | repo, `notebooks/` | Form not yet agreed with the instructor (PENDING) |
-| 6 | Presented in class or as a video, each member presenting a part | Presentation notes; joint ownership so anyone can take any part | `docs/presentation/`, `docs/qa/`, `docs/presentation/drone_rf_deck.pptx` | Deck built 2026-12-12 from the notes, with validation and test results; demo and speaker split still open |
+| 5 | Prototype submitted in a form agreed with the instructor | This repository (CLI + configs + docs), the Colab training notebook, the results notebook that runs end-to-end anywhere, and the two trained models on the GitHub Release `models-v1` | repo, `notebooks/`, release `models-v1` | Form not yet agreed with the instructor (PENDING) |
+| 6 | Presented in class or as a video, each member presenting a part | Presentation notes; joint ownership so anyone can take any part | `docs/presentation/`, `docs/qa/`, `docs/presentation/drone_rf_deck.pptx` | Deck built 2026-12-12 from the notes, with validation and test results; demo command ready (rehearsal PENDING); speaker split still open |
 
 AI assistance is permitted (Level 5), but every team member must be able to explain the code and the
 choices. That is why the Q&A and presentation documents exist.
@@ -381,10 +383,12 @@ flowchart TD
 | `visualization.py` | Galleries, training curves, SNR plots, error examples | logs → PNG figures |
 | `confounds.py` | Brightness-by-class table; hidden-burst test | checkpoint + boxes → JSON/CSV |
 | `infer.py` | Predict one prepared spectrogram | image + checkpoint → class scores |
+| `release.py` | Download the final checkpoints and demo images from the GitHub Release, SHA-256 checked | release `models-v1` → `runs/models-v1/`, `data/demo/` |
+| `demo.py` | Classroom demo: readable per-image output for a few spectrograms | checkpoint + PNGs → terminal |
 | `deck.py` | Build the PowerPoint deck: theme, master, named layouts, one function per slide, speaker notes from the notes file | `PRESENTATION_NOTES.md` + `artifacts/figures/` → `docs/presentation/drone_rf_deck.pptx` |
 | `cli.py` | One entry point for everything | subcommands below |
 
-`synthetic.py`, `baselines.py`, `confounds.py`, `tuning.py`, `error_gallery.py`, `final_eval.py` and `deck.py` are additions to the
+`synthetic.py`, `baselines.py`, `confounds.py`, `tuning.py`, `error_gallery.py`, `final_eval.py`, `deck.py`, `release.py` and `demo.py` are additions to the
 originally suggested tree, and `cli_train.py` holds the training-related subcommands so `cli.py` stays
 readable.
 
@@ -415,6 +419,8 @@ python -m drone_rf.cli confound-check --checkpoint runs/<run>/best.pt --split va
 python -m drone_rf.cli compare --runs runs --split val --out artifacts/results/compare_val.csv
 python -m drone_rf.cli figures --runs runs --split val --image-dir data/selected
 python -m drone_rf.cli infer --checkpoint runs/<run>/best.pt --image <spectrogram.png>
+python -m drone_rf.cli download-models [--out runs/models-v1] [--images-out data/demo] [--no-demo-images]
+python -m drone_rf.cli demo [--checkpoint runs/models-v1/c1b_resnet18_all_snr.pt] [--images data/demo]
 python -m drone_rf.cli tune --set augment [--set hparams] [--skip-existing] [--dry-run] [--copy-to <dir>]
 python -m drone_rf.cli error-gallery --run runs/<run> [--name val] [--out artifacts/figures/errors]
 python -m drone_rf.cli deck [--out docs/presentation/drone_rf_deck.pptx] [--root .]
@@ -424,8 +430,9 @@ Every command has `--help`. Run on real data so far: `source-info`, `index-label
 `fetch-regions`, `model-summary`, `baselines`, `train`, `evaluate`, `confound-check`, `compare`,
 `figures` (see RESULTS.md), and, on a Colab GPU on 2026-12-03, `tune` (all of the `models`, `augment`
 and `hparams` sets) and `error-gallery` (C1 and C1b); `figures` was also run on the copied Colab
-metrics for the confusion matrices and SNR plots. `infer` and the archive commands (`audit`,
-`extract`, `md5`) have only been run on synthetic fixtures by the tests. `deck` reads only committed
+metrics for the confusion matrices and SNR plots. `download-models`, `demo` and `infer` were run on the
+released checkpoints on 2026-12-12. The archive commands (`audit`, `extract`, `md5`) have only been
+run on synthetic fixtures by the tests. `deck` reads only committed
 files (the notes file and `artifacts/figures/`); it was run on 2026-12-12 to build the committed deck.
 
 ### 5.4 Models
@@ -660,7 +667,7 @@ No claims of statistical significance from correlated SNR copies. No comparison 
 | 3 Scratch CNN | Model, dataset, training loop, metrics, A0 and A1 | **Done**: A0 and A1 run, validation results in RESULTS.md |
 | 4 ResNet18 | Pretrained weights verified, two-stage fine-tune, B1 | **Done**: B1 run, validation results in RESULTS.md |
 | 5 Robustness, tuning and analysis | C1, C1b, tuning sets, error gallery, confound analysis, test-set evaluation | **Mostly done**: C1, C1b, T0–T8 and the error galleries for C1 and C1b run (validation; Colab 2026-12-03); confound checks and SNR plots done for A1, B1, C1. **Not done:** the hidden-burst test for C1b, the hidden-burst control, the single test-set evaluation (model choice recorded 2026-12-08) |
-| 6 Presentation and release (due 2026-12-15) | Q&A complete, slides built from notes, demo, submission in the agreed form | Q&A updated with the Colab results (not yet reviewed by a second person); presentation notes filled with validation and test results; **deck built from the notes on 2026-12-12** (`docs/presentation/drone_rf_deck.pptx`); demo, speaker split and some example-image figures still open |
+| 6 Presentation and release (due 2026-12-15) | Q&A complete, slides built from notes, demo, submission in the agreed form | Q&A updated with the Colab results (not yet reviewed by a second person); presentation notes filled with validation and test results; **deck built from the notes on 2026-12-12** (`docs/presentation/drone_rf_deck.pptx`); models published and demo command ready 2026-12-12 (rehearsal PENDING); speaker split and some example-image figures still open |
 
 The professor has approved the dataset and task (reported by the team on 2026-11-10).
 
@@ -724,7 +731,7 @@ for that. Who presents which section is decided when the slides are built.
    the hidden-burst test for C1b and its control (paint over same-sized patches away from the
    bursts), a second seed for C1 and C1b to check whether the C1b edge holds, and a look at the
    missed drones at −30 and −28 dB in the galleries.
-5. Fill the remaining presentation placeholder (demo); have every Q&A entry
+5. Rehearse the live demo on the presenting laptop ([presentation/LIVE_DEMO.md](presentation/LIVE_DEMO.md)); have every Q&A entry
    reviewed by someone who did not write it.
 6. Team decisions still open: the submission form to agree with the instructor (repository, notebook
    or both), the presentation length and who presents which section, whether to extend the image

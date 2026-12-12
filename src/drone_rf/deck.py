@@ -1351,19 +1351,20 @@ def s17a_improvements(c: Ctx, title: str):
 
 def s18_demo(c: Ctx, title: str):
     s = _new_slide(c.prs, "Closing", title)
-    add_text(s, X0, Y0, CW, 0.4, "One command classifies a prepared spectrogram:", 18, BODY)
-    box = add_box(s, X0, Y0 + 0.5, CW, 0.9, fill=PANEL)
-    add_text(s, 0, 0, 0, 0, [[("python -m drone_rf.cli infer --checkpoint runs/<run>/best.pt "
-                               "--image <spectrogram.png>", {})]], 17, INK, font=MONO, anchor="m", shape=box)
+    add_text(s, X0, Y0, CW, 0.4, "Live: the final pretrained ResNet18 on a laptop CPU", 18, BODY)
+    box = add_box(s, X0, Y0 + 0.5, CW, 0.75, fill=PANEL)
+    add_text(s, 0, 0, 0, 0, [[("python -m drone_rf.cli demo", {})]], 20, INK, font=MONO, anchor="m", shape=box)
     box.text_frame.margin_left = _in(0.3)
-    add_text(s, X0, Y0 + 1.65, CW, 0.9, [
-        [("PLACEHOLDER: ", {"bold": True, "color": VERMILLION}),
-         ("the live demo needs the final ResNet18 best.pt from Colab, which is not in git.", {})],
-        [("Backup: ", {"bold": True, "color": INK}),
-         ("open notebooks/results_walkthrough.ipynb. It runs in seconds, and every chart and table in this talk is "
-          "in it.", {})]], 16, BODY, spacing=8)
+    add_text(s, X0, Y0 + 1.45, CW, 1.3, [
+        [("Three test images: ", {"bold": True, "color": INK}),
+         ("drone at +12 dB, background at +8 dB, drone at −30 dB (the hard case).", {})],
+        [("Pixels only: ", {"bold": True, "color": INK}),
+         ("the file name shows the true class for comparison; scores are uncalibrated.", {})],
+        [("Models: ", {"bold": True, "color": INK}),
+         ("GitHub Release models-v1, via python -m drone_rf.cli download-models", {})]],
+        16, BODY, spacing=6)
     add_text(s, X0, 4.7, CW, 1.0, "Questions?", 44, INK, bold=True)
-    return s, "PLACEHOLDER — infer.py demo"
+    return s, "docs/presentation/LIVE_DEMO.md · backup: notebooks/results_walkthrough.ipynb"
 
 
 @dataclass

@@ -820,3 +820,57 @@ does not check that a number is in the right row, and the notes file itself is c
 `docs/RESULTS.md` and `artifacts/` by people, not by this test.
 
 *Status: draft · Evidence: VERIFIED (deck built and `tests/test_deck.py` passed, 2026-12-12)*
+
+### Q: Where are the trained models, and why are they not in the repository?
+
+**Short answer:** They are files attached to a GitHub Release called `models-v1`, and one command,
+`python -m drone_rf.cli download-models`, downloads them and checks that they are exactly the files we
+evaluated.
+
+**Explanation:** A trained model is a file of learned numbers, the *checkpoint* (`.pt`). Ours are
+45 MB (ResNet18) and 1.6 MB (scratch CNN). Git keeps every version of every file forever, so committing
+large binary files makes every clone slower, and our rule is to keep data and checkpoints out of git
+altogether. A GitHub Release is a fixed, public download page tied to a tag in the repository; files
+attached to it are not part of the git history. To prove that the downloaded file is the one we
+tested, the code holds each file's SHA-256 *fingerprint*, a 64-character code computed from every
+byte. Change one byte and the fingerprint changes completely, so the command refuses any file whose
+fingerprint does not match. It is like checking a parcel's seal rather than trusting the label; the
+analogy stops at the fact that the fingerprint is computed, not attached, so it cannot be forged by
+editing the label.
+
+**In our project:** `src/drone_rf/release.py` and `docs/technical/release_and_demo.md`. The files land
+in `runs/models-v1/` and `data/demo/`, which git ignores. Section 13 of
+`notebooks/results_walkthrough.ipynb` can do the same download.
+
+**Follow-up you might get:** *Does the fingerprint prove the model is good?* No. It proves the file is
+the same one that produced the test results in RESULTS.md, nothing more.
+
+*Status: draft · Evidence: VERIFIED (release published and downloaded with matching fingerprints, 2026-12-12)*
+
+### Q: What does the live demo show, and what does it not show?
+
+**Short answer:** It shows the final model running on a normal laptop CPU and classifying three
+spectrogram images it never trained on, in about a second or less each. It does not show that the
+model can detect a real drone.
+
+**Explanation:** `python -m drone_rf.cli demo` loads the pretrained ResNet18 (C1b) and classifies three
+images from the test split: a drone at +12 dB, a background at +8 dB and a drone at −30 dB, where the
+drone is invisible to the eye. For each image it prints the model's answer, its drone score, and, for
+comparison, the true class taken from the file name. The network never sees the file name, only the
+pixels. Three images are a demonstration, not a measurement: one lucky or unlucky image says nothing
+about accuracy, which is why the test table (1,541 images) is the evidence. The scores are
+uncalibrated, so "1.000" means "far on the drone side of the line", not "100% certain". The images are
+prepared spectrograms from the dataset; there is no radio receiver in the loop.
+
+**In our project:** `src/drone_rf/demo.py`; setup and rehearsal in
+`docs/presentation/LIVE_DEMO.md`; slide 18. Run with the scratch CNN instead
+(`--checkpoint runs/models-v1/c1_scratch_cnn_all_snr.pt`), the −30 dB drone scores 0.542, barely over
+the 0.5 line, which illustrates on one image what slide 15 shows on the whole test set.
+
+**Follow-up you might get:** *Did you pick images the model gets right?* We picked one easy drone, one
+easy background and one image at the hardest noise level from the test images we had downloaded, and
+we looked at the saved test predictions when choosing. That is why we call it an illustration and
+point to the full test results for the real answer. Picking demo images after the test evaluation
+changes no model and no reported number.
+
+*Status: draft · Evidence: VERIFIED (demo run 2026-12-12; scores equal the saved test predictions)*
