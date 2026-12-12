@@ -453,4 +453,7 @@ data and the one test evaluation (2026-12-10) in `docs/RESULTS.md`
 
 **On the slide:** one command classifying a prepared spectrogram.
 
-**Evidence:** `PLACEHOLDER — infer.py`
+**Evidence:** `PLACEHOLDER — infer.py` (needs the final ResNet18 `best.pt` from Colab, which is not in git)
+
+**Backup if the live demo is not possible:** open `notebooks/results_walkthrough.ipynb` and scroll
+through it: it runs in seconds and every chart and table in this talk is in it.

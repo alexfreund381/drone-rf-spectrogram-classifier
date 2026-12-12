@@ -26,6 +26,7 @@ the real world.
 | [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) | Status, assignment steps, architecture, testing strategy, experiments, next steps |
 | [docs/RESULTS.md](docs/RESULTS.md) | Measured validation results and what they do and do not show |
 | [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | Every run tried, what changed, and the automatic tuning log |
+| [notebooks/results_walkthrough.ipynb](notebooks/results_walkthrough.ipynb) | **Start here for results.** Every result from the committed files: data, split, baselines, both models, tuning, the one test evaluation, errors. Runs end-to-end in under a minute on a laptop (no GPU, no download) |
 | [notebooks/train_on_colab.ipynb](notebooks/train_on_colab.ipynb) | Run the training, tuning sets and error galleries on a Colab GPU |
 | [docs/DATASET_AUDIT.md](docs/DATASET_AUDIT.md) | Measured class counts and label-quality findings |
 | [docs/SPLIT_PROTOCOL.md](docs/SPLIT_PROTOCOL.md) | The frozen split and how leakage is prevented |

@@ -165,6 +165,25 @@ runs were made by `figures` from the copied `metrics_val.json` and `predictions_
 `artifacts/figures/val_all_snr_colab/`; the overlaid SNR lines hide A0 brightness behind A0 majority
 (identical accuracy at most levels).
 
+## Results notebook
+
+`notebooks/results_walkthrough.ipynb` is the reader-facing summary of every result. It trains nothing
+and touches no images: it reads the committed files in `artifacts/` (audit tables, the per-sample
+split table, `runs_colab/<run>/` logs, metrics and predictions, the tuning log, figures) and the
+model-choice block in `docs/EXPERIMENTS.md`.
+
+What it checks while it runs, so a reader does not have to trust the tables:
+
+- the frozen split is group-safe (`assert_group_safe` on `artifacts/splits_by_sample.csv`);
+- each chosen run's `test_evaluations.log` has exactly one line;
+- test metrics recomputed from `predictions_test.csv` with `binary_metrics` equal the saved
+  `metrics_test.json` (true/false positives and macro-F1).
+
+Run it with Jupyter (Run All) from the repository after `pip install -e ".[dev]"`. It takes about
+10 seconds on the laptop CPU. `tests/test_results_notebook.py` executes a temporary copy on every test
+run and checks that the committed copy has outputs and no errors. If a result file changes, re-run the
+notebook and commit it with its new outputs.
+
 ## Design decisions
 
 | Decision | Alternatives considered | Why we chose this |
@@ -181,6 +200,8 @@ runs were made by `figures` from the copied `metrics_val.json` and `predictions_
 | Refuse non-validation predictions | Trust the user | Looking at test errors before the final evaluation would leak the test set into decisions |
 
 ## Tests
+
+- The results notebook runs end-to-end from committed files (`tests/test_results_notebook.py`).
 
 - TP/FP/FN/TN and every formula checked against a 10-image example worked by hand.
 - Confusion matrix order; NaN for undefined ratios.

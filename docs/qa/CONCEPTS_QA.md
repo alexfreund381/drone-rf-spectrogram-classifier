@@ -769,3 +769,25 @@ is and say what that suggests (some optimism in validation, or just a small spli
 choice from validation is "both required models", so both go to the test split.
 
 *Status: draft · Evidence: the guards are verified by tests on SYNTHETIC fixtures; no test-split result exists*
+
+### Q: Why are there two notebooks?
+
+**Short answer:** One trains the models (it needs a GPU and hours of work); the other shows the results
+and runs in seconds on any laptop.
+
+**Explanation:** Training needs the 3.2 GB image sample and a GPU, so it ran once on Colab
+(`notebooks/train_on_colab.ipynb`). Everything those runs produced, the training logs, the predictions
+for every validation and test image, and the metrics, was saved into the repository. The results
+notebook (`notebooks/results_walkthrough.ipynb`) reads those files and rebuilds every table and chart,
+so anyone can check our results without retraining. It also re-checks things as it runs: that no
+recording is in two splits, that the test split was used exactly once per model, and that the test
+metrics recomputed from the saved predictions match the numbers we report.
+
+**In our project:** `notebooks/results_walkthrough.ipynb`; a test executes it on every test run.
+
+**Follow-up you might get:** *Doesn't showing the test results again count as using the test set
+twice?* No. "Using" the test set means letting it influence a decision or re-evaluating a model on it.
+The notebook only reads the predictions saved by the one evaluation; it does not run any model on
+test images.
+
+*Status: draft · Evidence: VERIFIED (notebook executed 2026-12-12, no errors)*
