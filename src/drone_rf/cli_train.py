@@ -114,6 +114,35 @@ def cmd_infer(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_download_models(args: argparse.Namespace) -> int:
+    """Fetch the two final checkpoints (and the demo images) from the GitHub Release and check SHA-256."""
+    from .release import ChecksumError, download_release
+
+    try:
+        download_release(args.out, args.images_out, not args.no_demo_images, args.repo, args.tag)
+    except ChecksumError as exc:
+        print(f"refused: {exc}")
+        return 1
+    print(f"done; try: python -m drone_rf.cli demo   (models in {args.out}, demo images in {args.images_out})")
+    return 0
+
+
+def cmd_demo(args: argparse.Namespace) -> int:
+    """Classify a few prepared spectrogram PNGs and print one readable block per image."""
+    from .demo import collect_images, run_demo
+
+    missing = [p for p in [args.checkpoint, *args.images] if not Path(p).exists()]
+    if missing:
+        print(f"not found: {', '.join(map(str, missing))}\nrun first: python -m drone_rf.cli download-models")
+        return 2
+    images = collect_images(args.images)
+    if not images:
+        print(f"no .png images in {', '.join(args.images)}")
+        return 2
+    run_demo(args.checkpoint, images)
+    return 0
+
+
 def cmd_model_summary(args: argparse.Namespace) -> int:
     from .models import ResNet18Classifier, ScratchCNN, count_parameters
 
@@ -226,6 +255,21 @@ def register(sub: argparse._SubParsersAction) -> None:
     s.add_argument("--checkpoint", required=True)
     s.add_argument("--image", required=True)
     s.set_defaults(func=cmd_infer)
+
+    from .release import DEFAULT_CHECKPOINT, DEMO_DIR, MODELS_DIR, REPO, TAG
+
+    s = sub.add_parser("download-models", help="fetch the final C1/C1b checkpoints and demo images from the GitHub Release")
+    s.add_argument("--out", default=MODELS_DIR, help="folder for the checkpoints (git-ignored)")
+    s.add_argument("--images-out", default=DEMO_DIR, help="folder for the three demo spectrograms (git-ignored)")
+    s.add_argument("--no-demo-images", action="store_true", help="fetch only the two checkpoints")
+    s.add_argument("--repo", default=REPO)
+    s.add_argument("--tag", default=TAG)
+    s.set_defaults(func=cmd_download_models)
+
+    s = sub.add_parser("demo", help="live demo: classify prepared spectrogram PNGs with readable output")
+    s.add_argument("--checkpoint", default=DEFAULT_CHECKPOINT, help="default: the downloaded pretrained ResNet18 (C1b)")
+    s.add_argument("--images", nargs="+", default=[DEMO_DIR], help="PNG files and/or folders of PNGs")
+    s.set_defaults(func=cmd_demo)
 
     s = sub.add_parser("model-summary", help="print layer shapes and parameter counts")
     s.add_argument("--size", type=int, default=224)

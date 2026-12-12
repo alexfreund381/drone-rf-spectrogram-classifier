@@ -13,7 +13,8 @@ scratch CNN and the pretrained ResNet18 (trained on clean images, and trained on
 C1b), the tuning sets T0–T8 and the error galleries for C1 and C1b are filled in (slides 12a, 13–17;
 Colab runs of 2026-12-03, validation data only). The final models were chosen on 2026-12-08 (C1 and
 C1b, from validation results) and evaluated once on the test split on 2026-12-10; the test numbers are
-on slides 13, 14, 15 and 17, each marked TEST. The presentation is on **2026-12-15** (the due date), in class or as a recorded video,
+on slides 13, 14, 15 and 17, each marked TEST. The live demo on slide 18 runs the released C1b
+checkpoint (setup: [LIVE_DEMO.md](LIVE_DEMO.md)). The presentation is on **2026-12-15** (the due date), in class or as a recorded video,
 and each group member presents a part. Ownership is joint: anyone may take any section, and everyone
 must be able to answer questions on every slide. The time limit has not been given to us.
 
@@ -536,14 +537,33 @@ from `docs/DATASET_AUDIT.md`
 
 ## Slide 18: Live demo and questions
 
-**On the slide:** one command classifying a prepared spectrogram.
+**The one thing the audience should remember:** The final model runs on an ordinary laptop CPU and
+classifies a spectrogram it has never seen in about a second.
 
-**Say:** For the demo we run our command-line tool on one spectrogram the model has never seen. It
-prints which class the pretrained ResNet18 thinks it is and its two scores. If the live demo is not
-possible, we open the results notebook instead: it rebuilds every chart in this talk from the saved
-results in a few seconds. Then we take questions.
+**On the slide:**
+- One command: `python -m drone_rf.cli demo`
+- Three test-split spectrograms, never used in training: a drone at +12 dB, a background at +8 dB, and
+  a drone at −30 dB (the hard case)
+- For each: the file name's true class, the model's answer and its drone score
+- Models: GitHub Release `models-v1` (`python -m drone_rf.cli download-models`)
 
-**Evidence:** `PLACEHOLDER — infer.py` (needs the final ResNet18 `best.pt` from Colab, which is not in git)
+**Say:** Here is the final pretrained ResNet18 running live on this laptop. These three
+spectrograms come from the test split, so the model never trained on them. The first is a drone at
+plus 12 dB, the second is Wi-Fi and Bluetooth background, and the third is a drone at minus 30 dB,
+where the drone is invisible to us. The file name tells you the true answer; the network only gets the
+pixels. The scores are not calibrated probabilities, and three images are an illustration, not
+evidence: the evidence is the test table you saw earlier. If the live demo is not possible, we open the
+results notebook instead: it rebuilds every chart in this talk from the saved results in a few seconds.
+Then we take questions.
+
+**Likely question:** Can it detect a drone flying in this room? → No. It classifies prepared
+spectrogram images from this dataset; there is no radio receiver in the loop (Q&A "What does the live
+demo show, and what does it not show?").
+
+**Evidence:** VERIFIED 2026-12-12 on the development server: `download-models` and `demo` run from the
+release; drone scores of C1b on the three images 1.000, 0.000, 1.000 (C1: 1.000, 0.000, 0.542), equal
+to the saved test predictions in `artifacts/runs_colab/<run>/predictions_test.csv`. Setup and rehearsal
+steps: [LIVE_DEMO.md](LIVE_DEMO.md). Laptop timing is UNKNOWN until the rehearsal.
 
 **Backup if the live demo is not possible:** open `notebooks/results_walkthrough.ipynb` and scroll
 through it: it runs in seconds and every chart and table in this talk is in it.

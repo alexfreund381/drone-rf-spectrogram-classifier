@@ -27,6 +27,7 @@ the real world.
 | [docs/RESULTS.md](docs/RESULTS.md) | Measured validation results and what they do and do not show |
 | [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | Every run tried, what changed, and the automatic tuning log |
 | [notebooks/results_walkthrough.ipynb](notebooks/results_walkthrough.ipynb) | **Start here for results.** Every result from the committed files: data, split, baselines, both models, tuning, the one test evaluation, errors. Runs end-to-end in under a minute on a laptop (no GPU, no download) |
+| [docs/presentation/LIVE_DEMO.md](docs/presentation/LIVE_DEMO.md) | Download the final models and run or rehearse the live demo |
 | [notebooks/train_on_colab.ipynb](notebooks/train_on_colab.ipynb) | Run the training, tuning sets and error galleries on a Colab GPU |
 | [docs/DATASET_AUDIT.md](docs/DATASET_AUDIT.md) | Measured class counts and label-quality findings |
 | [docs/SPLIT_PROTOCOL.md](docs/SPLIT_PROTOCOL.md) | The frozen split and how leakage is prevented |
@@ -73,6 +74,25 @@ ruff check .
 pytest -q
 ```
 
+## Get the trained models (one step)
+
+The two final models are not in git (checkpoints never are). They are assets of the GitHub Release
+[`models-v1`](https://github.com/alexfreund381/drone-rf-spectrogram-classifier/releases/tag/models-v1).
+After installing, from the repository root:
+
+```
+python -m drone_rf.cli download-models     # 47 MB; checkpoints -> runs/models-v1/, 3 demo images -> data/demo/
+python -m drone_rf.cli demo                # the final ResNet18 classifies the 3 demo spectrograms
+```
+
+`download-models` checks the SHA-256 of every file and refuses a file that does not match. The files are
+`runs/models-v1/c1b_resnet18_all_snr.pt` (C1b, pretrained ResNet18) and
+`runs/models-v1/c1_scratch_cnn_all_snr.pt` (C1, scratch CNN), the exact checkpoints evaluated on the
+test split. Any command that takes `--checkpoint` accepts them, for example
+`python -m drone_rf.cli infer --checkpoint runs/models-v1/c1b_resnet18_all_snr.pt --image <spectrogram.png>`.
+No dataset download is needed for this. Live-demo setup and rehearsal for the presentation:
+[docs/presentation/LIVE_DEMO.md](docs/presentation/LIVE_DEMO.md).
+
 ## Get the data
 
 ```
@@ -96,7 +116,7 @@ python -m drone_rf.cli compare --runs runs --split val
 python -m drone_rf.cli figures --runs runs --split val --image-dir data/selected
 ```
 
-All of these except `infer` have been run on the real images (see RESULTS.md). Training runs on CPU.
+All of these have been run on the real images (see RESULTS.md); `infer` and `demo` were run on the released checkpoints on 2026-12-12. Training runs on CPU.
 Measured on the development laptop: about 2.5 minutes per epoch for the scratch CNN on the 1,616
 clean training images (A1), and about 8 minutes per epoch on all 7,195 training images (C1). On a
 Colab GPU, C1 took 2.9 minutes in total (`artifacts/results/tuning_log.csv`).

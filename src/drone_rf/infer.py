@@ -16,8 +16,8 @@ from .train import load_checkpoint
 
 
 @torch.no_grad()
-def predict_image(checkpoint: str | Path, image: str | Path) -> dict:
-    model, ckpt = load_checkpoint(checkpoint)
+def predict_loaded(model: torch.nn.Module, ckpt: dict, checkpoint: str | Path, image: str | Path) -> dict:
+    """Classify one image with a model that is already loaded (the demo loads it once for all images)."""
     size = int(ckpt["config"]["data"]["size"])
     x = to_tensor(load_gray_uint8(image, size)).unsqueeze(0)
     probs = torch.softmax(model(x), dim=1)[0].tolist()
@@ -30,3 +30,8 @@ def predict_image(checkpoint: str | Path, image: str | Path) -> dict:
         "scores_uncalibrated": dict(zip(CLASS_NAMES, probs, strict=True)),
         "prediction": CLASS_NAMES[int(probs[1] >= 0.5)],
     }
+
+
+def predict_image(checkpoint: str | Path, image: str | Path) -> dict:
+    model, ckpt = load_checkpoint(checkpoint)
+    return predict_loaded(model, ckpt, checkpoint, image)

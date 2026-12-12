@@ -12,6 +12,11 @@ stored in git; everything goes under `data/`, which is git-ignored.
 | All label files (archive tail) | 285 MB | `index-labels` | `data/manifest/manifest.csv`, counts in `artifacts/audit/` |
 | Pilot image sample (12 regions × 256 MiB) | 3.2 GB | `fetch-regions` | 10,407 images in `data/selected/images/` (3.0 GB on disk), log in `data/selected/fetch_log.csv` |
 | Full archive | — | — | **not downloaded** |
+| One 48 MiB range for the demo images (2026-12-12, development server) | 50 MB | `fetch-regions --regions 1 --phase 0.0416666667 --region-mb 48` | 166 images; three test-split images from it are on the GitHub Release `models-v1` ([presentation/LIVE_DEMO.md](presentation/LIVE_DEMO.md)) |
+
+**Trained models** are not dataset files: `python -m drone_rf.cli download-models` fetches the two
+final checkpoints (47 MB with the demo images) from the GitHub Release `models-v1` into the git-ignored
+`runs/models-v1/` and `data/demo/` ([technical/release_and_demo.md](technical/release_and_demo.md)).
 
 Download speed from Zenodo on this connection, measured once: about 2.9 MB/s. The 3.2 GB sample took
 roughly 55 minutes while other downloads were running. At 3 MB/s the full archive would take roughly
