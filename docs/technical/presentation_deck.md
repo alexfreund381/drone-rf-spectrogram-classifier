@@ -28,8 +28,7 @@ from `docs/presentation/PRESENTATION_NOTES.md`, and figures come from `artifacts
 2. **Make the theme and master** ("Lecture Light", the look the team picked on 2026-12-12). The colour
    scheme (ink `#1B1F24`, blue `#1F5FAD`, vermillion `#D55E00`, orange `#E69F00`, green `#009E73`) and
    the font scheme (Calibri for headings and text) are written into the theme. The slide master holds
-   the headline style (Calibri bold 30 pt), the body sizes, the short blue rule under the headline, the
-   footer rule, and real footer and slide-number placeholders.
+   the headline style (Calibri bold 30 pt), the body sizes and the short blue rule under the headline.
 3. **Named layouts.** The master keeps nine layouts: Title Slide, Title and Content, Two Columns, Two
    Figures, Title Only, Table, Figure, Diagram and Closing. Each slide uses the layout that matches its
    content (`EXPECTED_LAYOUTS` in the code).
@@ -43,8 +42,8 @@ from `docs/presentation/PRESENTATION_NOTES.md`, and figures come from `artifacts
      cropped or stretched.
    - Every validation number sits next to a blue VALIDATION pill. Every test number has a vermillion
      "TEST · evaluated once 2026-12-10" pill or tint.
-   - The footer shows the section name, a small evidence tag (for example "VALIDATION ONLY ·
-     docs/RESULTS.md Table 1") and the slide number.
+   - No footer bar and no slide numbers (team decision, 2026-12-12). Each slide's section name and evidence
+     tag (for example "VALIDATION ONLY · docs/RESULTS.md Table 1") are in its speaker notes instead.
 5. **Speaker notes** for each slide: the notes file's **Say** text verbatim, then "Remember:", "Likely
    question:", "Evidence:" and "Handoff:", then "Deck note:" lines from the builder (figure files, and
    anything the speaker should check). Slides without Say text get a marked line saying so, plus the
@@ -96,7 +95,7 @@ closely but not exactly.
 | Decision | Alternatives considered | Why we chose this |
 |---|---|---|
 | Build the deck with code (python-pptx) | Make it by hand in PowerPoint or Google Slides | The deck is rebuilt from the notes file, so slide titles, notes and numbers cannot drift from the repository; a test checks that every number on a slide also appears in the notes file |
-| Native PowerPoint output with theme, master and named layouts | Slides as images, or a PDF | Teammates can edit text, move shapes, add their names and reorder slides in PowerPoint; slide numbers update by themselves |
+| Native PowerPoint output with theme, master and named layouts | Slides as images, or a PDF | Teammates can edit text, move shapes, add their names and reorder slides in PowerPoint |
 | "Lecture Light": white background, one blue accent, Calibri | Dark "Signal Dark", cream "Field Notes" (samples in the look research) | The matplotlib figures are white and need no frame on white; a lit classroom favours dark text on light; Calibri ships with Office on Windows and macOS, so nothing changes font on another laptop. Chosen by the team on 2026-12-12 |
 | Only Office-safe fonts (Calibri, Consolas) | Aptos (Microsoft 365 default), Segoe UI | Aptos is a cloud font that older Office versions may lack; Segoe UI is Windows-only |
 | Native tables for result tables and confusion matrices | The matplotlib confusion-matrix PNGs | Larger, sharper text on a projector, and the numbers are checked against the notes file; the PNGs stay the source the notes file names |

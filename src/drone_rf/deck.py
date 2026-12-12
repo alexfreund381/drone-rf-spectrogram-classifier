@@ -563,7 +563,6 @@ def _prepare_layouts(prs) -> None:
     scratch = prs.slides.add_slide(by_name["Blank"])
     m = prs.slide_master
     _move_to(m, add_box(scratch, X0, 1.58, 1.2, 0.06, fill=BLUE))  # accent rule under the headline
-    _move_to(m, add_box(scratch, X0, 7.0, CW, 0.01, fill=RULE))  # footer rule
 
     keep = set(LAYOUTS.values()) | {"Blank"}  # Blank goes once the scratch slide is gone
     for lo in list(prs.slide_layouts):
@@ -636,37 +635,6 @@ def layout(prs, name: str):
 
 
 # --------------------------------------------------------------------------------- slide frame --
-def _footer(slide, section: str, evidence: str | None) -> None:
-    """Fill the footer and slide-number placeholders (real placeholders, so PowerPoint renumbers)."""
-    from lxml import etree
-
-    tree = slide.shapes._spTree
-    next_id = max(int(e.get("id")) for e in tree.iter(_qn("p:cNvPr"))) + 1
-    for s in slide.slide_layout.placeholders:
-        kind = _ph_type(s)
-        if kind not in ("ftr", "sldNum"):
-            continue
-        el = copy.deepcopy(s._element)
-        el.find(".//" + _qn("p:cNvPr")).set("id", str(next_id))
-        next_id += 1
-        body = el.find(_qn("p:txBody"))
-        for p in body.findall(_qn("a:p")):
-            body.remove(p)
-        p = etree.SubElement(body, _qn("a:p"))
-        etree.SubElement(p, _qn("a:pPr"), algn="l" if kind == "ftr" else "r")
-        if kind == "ftr":
-            run = etree.SubElement(p, _qn("a:r"))
-        else:
-            run = etree.SubElement(p, _qn("a:fld"), id="{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}", type="slidenum")
-        rpr = etree.SubElement(run, _qn("a:rPr"), lang="en-US", sz="1100")
-        _solid(rpr, MUTED)
-        etree.SubElement(rpr, _qn("a:latin"), typeface=FONT)
-        etree.SubElement(run, _qn("a:t")).text = section if kind == "ftr" else "‹#›"
-        tree.append(el)
-    if evidence:
-        add_text(slide, 6.9, 7.08, 4.7, 0.3, evidence, size=10, color=MUTED, align="r")
-
-
 def _new_slide(prs, layout_name: str, title: str):
     s = prs.slides.add_slide(layout(prs, layout_name))
     s.shapes.title.text = title
@@ -1421,8 +1389,12 @@ def build_deck(out: Path, root: Path = Path(".")) -> Path:
             title = spec.title or notes[spec.key].title
             result = spec.build(ctx, title)
             slide, evidence = result if isinstance(result, tuple) else (result, None)
+            # No footer bar on the slides (team decision, 2026-12-12): the section name and evidence tag go
+            # into the speaker notes instead, and slides carry no page number.
             if spec.key != "1":
-                _footer(slide, SECTIONS[spec.section], evidence)
+                ctx.deck_notes.append(f"Section: {SECTIONS[spec.section]}")
+                if evidence:
+                    ctx.deck_notes.append(f"Evidence tag: {evidence}")
             if spec.title:
                 ctx.deck_notes.append(f"Notes-file title: {notes[spec.key].title}")
             set_notes(slide, speaker_notes(notes[spec.key], ctx.deck_notes))
