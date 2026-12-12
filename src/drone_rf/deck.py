@@ -155,7 +155,11 @@ NO_SAY = (
 
 
 def speaker_notes(n: SlideNotes, deck_notes: list[str]) -> str:
-    """Compose the speaker notes: Say text verbatim, then remember / question / evidence / handoff."""
+    """Compose the speaker notes: Say text verbatim, then remember / likely question with its answer / handoff.
+
+    Only things to say go into the notes (team decision, 2026-12-12): no file paths, evidence tags or builder
+    remarks. ``deck_notes`` is accepted for compatibility and ignored; evidence stays in the notes file.
+    """
     parts: list[str] = []
     say = n.get("say")
     if say:
@@ -164,13 +168,12 @@ def speaker_notes(n: SlideNotes, deck_notes: list[str]) -> str:
         parts.append(NO_SAY)
         if n.get("on_slide"):
             parts.append("On the slide (from the notes file):\n" + plain(n.get("on_slide")))
-    for name, label in (("remember", "Remember"), ("question", "Likely question"), ("evidence", "Evidence"),
+    for name, label in (("remember", "Remember"), ("question", "Likely question"),
                         ("backup", "Backup if the live demo is not possible")):
         if n.get(name):
             parts.append(f"{label}: {plain(n.get(name))}")
     if n.handoff:
         parts.append(f"Handoff: {plain(n.handoff)}")
-    parts.extend(f"Deck note: {d}" for d in deck_notes)
     return "\n\n".join(parts)
 
 

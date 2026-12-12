@@ -136,8 +136,8 @@ over two lines.
     assert notes["1"].get("say") == "Spoken\nover two lines."
     assert notes["1"].handoff == '"Next."'
     composed = speaker_notes(notes["1"], ["extra"])
-    assert composed.startswith("Spoken") and "Evidence: VERIFIED, file.csv" in composed
-    assert composed.endswith("Deck note: extra")
+    assert composed.startswith("Spoken") and composed.endswith('Handoff: "Next."')
+    assert "Evidence" not in composed and "extra" not in composed  # only things to say, no file pointers
     assert speaker_notes(notes["2a"], []).startswith("[No spoken text")
     with pytest.raises(ValueError):
         parse_notes("no slides here")

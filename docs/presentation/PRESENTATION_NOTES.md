@@ -48,7 +48,7 @@ small or too far away to see. We asked whether a neural network can
 recognize that radio traffic in an image and tell it apart from everyday Wi-Fi and Bluetooth. We built
 one network from scratch and compared it with a pretrained ResNet18.
 
-**Likely question:** Is this radar? → `docs/qa/CONCEPTS_QA.md` "Is this radar?"
+**Likely question:** Is this radar? → No. Radar sends out its own signal and listens for the echo. We only listen to the radio signals the remote control and the drone send themselves, so a drone that sends nothing would be invisible to this approach.
 
 **Evidence:** n/a
 
@@ -67,7 +67,7 @@ from the paper.
 **Say:** Like sheet music shows which notes sound when, a spectrogram shows which radio frequencies
 are active when. Each drone system leaves its own pattern of short bursts.
 
-**Likely question:** What does one pixel mean? → Q&A "What is a spectrogram…"
+**Likely question:** What does one pixel mean? → How much radio power there was at one moment and one frequency; brighter means stronger, on a log scale. The dataset does not say which axis is time, so we leave the axes unlabelled.
 
 **Evidence:** CLAIMED (dataset README); axes UNKNOWN
 
@@ -86,7 +86,7 @@ background RF.
 **Say:** The dataset was published with a paper on object detection. We reuse its images and automatic
 box annotations to define a yes/no label per image.
 
-**Likely question:** Why not object detection? → Q&A "The dataset has bounding boxes…"
+**Likely question:** Why not object detection? → The assignment asks for an image classifier built from scratch plus a pretrained comparison. We only use the dataset's burst boxes to decide each image's yes/no label.
 
 **Numbers for the slide (VERIFIED, `docs/DATASET_AUDIT.md` §2):** usable source samples — DJI 1,065,
 FutabaT14 3,434, FutabaT7 801, Graupner 770, Turnigy 855, Taranis 1,637 (8,562 drone in total);
@@ -109,7 +109,7 @@ background 3,942.
 **Say:** Every recording appears at 26 noise levels. That is useful for studying robustness, but it is
 not 26 times more evidence. All our counts separate images from independent samples.
 
-**Likely question:** Are the noise copies useless? → Q&A "The dataset is 101 GB…"
+**Likely question:** Are the noise copies useless? → No. They let us train models that cope with noise and measure how accuracy falls as noise rises. They just do not count as extra independent recordings.
 
 **Evidence:** VERIFIED, `docs/DATASET_AUDIT.md` §1–2
 
@@ -128,8 +128,7 @@ quarantined and counted.
 **Say:** The boxes were produced by an automatic procedure. Some drone-tagged files have no boxes. We
 do not guess; we set them aside and report how many.
 
-**Likely question:** How many did you exclude? → 310 of 8,872 drone-tagged source samples (8,060
-images); 215 of them are DJI.
+**Likely question:** How many did you exclude? → 310 of the 8,872 drone recordings (8,060 images), because they had no annotated burst; 215 of them are DJI.
 
 **Evidence:** VERIFIED, `artifacts/audit/quarantine_by_reason_and_tag.csv`
 
@@ -155,7 +154,7 @@ training.
 **Say:** If a recording's clean version is in training and its noisy version is in the test set, the
 test is not a real test. We split by recording group, freeze the split, and never change it.
 
-**Likely question:** Is grouping by sample enough? → Q&A "Why can't we just shuffle…"
+**Likely question:** Is grouping by sample enough? → Not quite, so we went further: neighbouring sample numbers look like slices of one longer recording, so blocks of 20 neighbours stay in the same split. The dataset has no recording ID, so a little risk remains, and we say so.
 
 **Evidence:** VERIFIED, `docs/SPLIT_PROTOCOL.md` (split hash `ddfcbce03785a3af`)
 
@@ -200,7 +199,7 @@ painted over every annotated drone burst and asked a CNN trained on clean images
 still said drone almost every time, so it was not looking at the bursts. Only between about −10 and
 −4 dB did hiding the bursts remove its detections.
 
-**Likely question:** Then what is the result worth? → Q&A "Isn't your model just learning which room…"
+**Likely question:** Then what is the result worth? → It shows how well these methods separate these recordings and how the two models compare under noise. Trained on all noise levels, our CNN beats the brightness rule (0.966 against 0.911 validation accuracy) and does respond to the bursts: hiding them cut its drone detections by more than half. It does not show that this would work in a real, busy radio environment.
 
 **Evidence:** VALIDATION ONLY, scratch CNN only, `docs/RESULTS.md` and `docs/CONFOUNDS_AND_LIMITATIONS.md` §8
 
@@ -255,7 +254,7 @@ last layer, train the head, then fine-tune.
 - Freeze → train head → unfreeze at lower learning rate
 - Grayscale copied to three channels
 
-**Likely question:** Why would photo features help on spectrograms? → Q&A "Why two models…"
+**Likely question:** Why would photo features help on spectrograms? → The early layers of an ImageNet network detect edges, lines and textures, and drone bursts are bright lines on a textured background. Whether that helps had to be measured: with noisy training data ResNet18 made about a quarter of our CNN's test errors, but we cannot yet say whether that comes from pretraining or from its bigger architecture.
 
 **Say:** ResNet18 is a standard 18-layer network. Its trick is the skip connection: each block adds its
 input back to its output, so the block only has to learn a correction, which makes deep networks much
@@ -318,8 +317,7 @@ closest, a stronger weight decay, scored 0.937 against 0.940, which is within no
 screening budget, so this says these changes did not help at that budget on one run each, not that
 augmentation never helps. A full 10-epoch run of the closest change was not made.
 
-**Likely question:** Why not flip the images like in normal image augmentation? → Q&A "Which
-augmentations make sense for a spectrogram…" (Part 6)
+**Likely question:** Why not flip the images like in normal image augmentation? → A flipped spectrogram reverses time or frequency, so it shows something no real radio recording could produce. We only tried small crops and narrow masked bands, and none of them beat the baseline.
 
 **Evidence:** VALIDATION ONLY, Colab GPU 2026-12-03: `artifacts/results/tuning_log.csv`,
 `docs/EXPERIMENTS.md` §3, `docs/RESULTS.md` Table 5 (configs in `configs/tuning/`)
@@ -370,9 +368,7 @@ recordings neither model had seen in any form. The scratch CNN got 96.2% and Res
 15 mistakes on 1,541 images, about the same as on validation, and here the uncertainty ranges no longer
 overlap. It is still one training run per model.
 
-**Likely question:** Is ResNet18 better because it is pretrained? → Q&A "Which model is better, the
-scratch CNN or the pretrained ResNet18, and how sure are you?" (Part 6). *We do not know:* a ResNet18
-with random weights would separate architecture from pretraining.
+**Likely question:** Is ResNet18 better because it is pretrained? → We do not know. It differs from our CNN in two ways at once: ImageNet weights, and a much bigger network with skip connections. Training a ResNet18 from random weights would separate the two; that is on our next-steps slide.
 
 **Evidence:** VALIDATION, `docs/RESULTS.md` Table 4, `artifacts/results/compare_val_colab.csv`; TEST
 (VERIFIED, evaluated once 2026-12-10), `docs/RESULTS.md` "Test results",
@@ -399,8 +395,7 @@ drones: 39 and 22 out of 1,143. A missed drone and a false alarm are different m
 we count them separately. On the test set it was 19 and 7 false alarms out of 475, and 39 and 8 missed
 drones out of 1,066.
 
-**Likely question:** Which mistake is worse? → depends on use; for this project we report both
-(Q&A Part 5, "How do you read the confusion matrix?").
+**Likely question:** Which mistake is worse? → It depends on the use. Missing a drone matters most when protecting something like an airport; false alarms matter when every alarm sends someone to check. That is why we report both instead of only accuracy.
 
 **Evidence:** VALIDATION, `artifacts/runs_colab/<run>/metrics_val.json`, `docs/RESULTS.md` Table 4;
 TEST, `artifacts/runs_colab/<run>/metrics_test.json`, `docs/RESULTS.md` "Test results"
@@ -450,9 +445,7 @@ rule on 53%. Each level has only 52–84 images, so we look at bands, not single
 shows the same shape with a wider gap: at −30 and −28 dB the scratch CNN is right on 69% and ResNet18
 on 91%.
 
-**Likely question:** Why does it fail at −30 dB? → we do not know; the bursts are weakest there, but we
-have not shown whether they are invisible or just unfamiliar (Q&A Part 6, "Where does each model make
-its mistakes?").
+**Likely question:** Why does it fail at −30 dB? → At −30 dB the added noise has 1,000 times the power of the signal, so the bursts are almost or completely buried. We have not shown whether they are truly invisible or just unlike what the model learned from.
 
 **Evidence:** VALIDATION, `docs/RESULTS.md` Tables 2–4 and "Error galleries"; TEST, `docs/RESULTS.md`
 "Test results", `artifacts/results/<run>_test_per_snr.csv`
@@ -482,8 +475,7 @@ when it is wrong, it is usually very sure. At 0 dB and above the scratch CNN mis
 ResNet18 one. This tells us where the models fail, not why: we have not yet compared the missed
 images with the automatic burst boxes.
 
-**Likely question:** Does the gallery tell you why the model failed? → Q&A "What does the error gallery
-show, and what can it not show?" (Part 6)
+**Likely question:** Does the gallery tell you why the model failed? → No, only where: which images fail, at which noise level, and whether as a false alarm or a missed drone. The why is a hypothesis we then test, as the hidden-burst test did for the bursts.
 
 **Evidence:** VALIDATION ONLY, `artifacts/figures/errors/<run>_val/` (`error_counts.csv`, `errors.csv`,
 `index.md`) and `docs/RESULTS.md` "Error galleries"
