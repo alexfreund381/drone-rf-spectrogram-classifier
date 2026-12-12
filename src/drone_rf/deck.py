@@ -88,6 +88,7 @@ _FIELD_NAMES = (
     ("on the slide", "on_slide"),
     ("visual", "visual"),
     ("backup", "backup"),
+    ("terms", "terms"),
     ("numbers", "numbers"),
 )
 
@@ -168,7 +169,7 @@ def speaker_notes(n: SlideNotes, deck_notes: list[str]) -> str:
         parts.append(NO_SAY)
         if n.get("on_slide"):
             parts.append("On the slide (from the notes file):\n" + plain(n.get("on_slide")))
-    for name, label in (("remember", "Remember"), ("question", "Likely question"),
+    for name, label in (("remember", "Remember"), ("question", "Likely question"), ("terms", "Terms on this slide"),
                         ("backup", "Backup if the live demo is not possible")):
         if n.get(name):
             parts.append(f"{label}: {plain(n.get(name))}")

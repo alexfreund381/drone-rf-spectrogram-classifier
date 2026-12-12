@@ -48,6 +48,8 @@ small or too far away to see. We asked whether a neural network can
 recognize that radio traffic in an image and tell it apart from everyday Wi-Fi and Bluetooth. We built
 one network from scratch and compared it with a pretrained ResNet18.
 
+**Terms:** spectrogram = a picture of radio power over time and frequency; brighter means stronger. RF = radio frequency. drone_rf / background_rf = our two classes: drone radio signal present, or only Wi-Fi and Bluetooth. dB (decibel) = a log scale for power ratios; +20 dB means the signal is 100 times stronger than the added noise, so the image is clean. CNN = convolutional neural network, an image model that slides small filters over the picture. ResNet18 = a standard 18-layer CNN; pretrained means it already learned from ImageNet photos before we trained it.
+
 **Likely question:** Is this radar? → No. Radar sends out its own signal and listens for the echo. We only listen to the radio signals the remote control and the drone send themselves, so a drone that sends nothing would be invisible to this approach.
 
 **Evidence:** n/a
@@ -67,6 +69,8 @@ from the paper.
 **Say:** Like sheet music shows which notes sound when, a spectrogram shows which radio frequencies
 are active when. Each drone system leaves its own pattern of short bursts.
 
+**Terms:** SDR = software-defined radio, a small receiver plugged into a computer that records the radio band. I/Q samples = the raw recording: two numbers per instant (in-phase and quadrature) that capture the wave's strength and phase, millions of times a second. Fourier transform (FFT) = maths that splits a short slice of the recording into how much power each frequency has; doing it slice after slice is a short-time Fourier transform (STFT), and lining the slices up gives the spectrogram. Log scale = brightness is in decibels, so weak and strong signals both show up. Burst = one short transmission from the remote control or drone, often on a new frequency each time (frequency hopping); it shows as a small bright streak.
+
 **Likely question:** What does one pixel mean? → How much radio power there was at one moment and one frequency; brighter means stronger, on a log scale. The dataset does not say which axis is time, so we leave the axes unlabelled.
 
 **Evidence:** CLAIMED (dataset README); axes UNKNOWN
@@ -85,6 +89,8 @@ background RF.
 
 **Say:** The dataset was published with a paper on object detection. We reuse its images and automatic
 box annotations to define a yes/no label per image.
+
+**Terms:** class tag = the label in the file name (target0 to target5 for the six drone systems, labnoise for background). Binary label = our yes/no class made from it: drone_rf or background_rf. Source sample = one recording segment; it exists 26 times at different noise levels. Usable = recordings we kept after setting uncertain ones aside. Zenodo = a public research-data archive; CC BY 4.0 = free to reuse with credit to the authors.
 
 **Likely question:** Why not object detection? → The assignment asks for an image classifier built from scratch plus a pretrained comparison. We only use the dataset's burst boxes to decide each image's yes/no label.
 
@@ -109,6 +115,8 @@ background 3,942.
 **Say:** Every recording appears at 26 noise levels. That is useful for studying robustness, but it is
 not 26 times more evidence. All our counts separate images from independent samples.
 
+**Terms:** SNR = signal-to-noise ratio, how strong the signal is compared with the noise, in dB. Every 10 dB is a factor of 10: +20 dB = signal 100 times stronger, 0 dB = equal, −30 dB = noise 1,000 times stronger. AWGN = additive white Gaussian noise, the random hiss every receiver has (added on top, equal at all frequencies, bell-curve values). The dataset authors added it to the raw recording at 26 strengths, −30 to +20 dB in 2 dB steps. Noise lifts the whole background, so images get lighter and bursts fade.
+
 **Likely question:** Are the noise copies useless? → No. They let us train models that cope with noise and measure how accuracy falls as noise rises. They just do not count as extra independent recordings.
 
 **Evidence:** VERIFIED, `docs/DATASET_AUDIT.md` §1–2
@@ -127,6 +135,8 @@ quarantined and counted.
 
 **Say:** The boxes were produced by an automatic procedure. Some drone-tagged files have no boxes. We
 do not guess; we set them aside and report how many.
+
+**Terms:** burst boxes = rectangles around each burst, drawn automatically by the dataset authors' program (it looks for patches much brighter than their surroundings), not by people. Format: one line per box with a class number and the box's centre, width and height (YOLO format, made for object detection). We use them only to decide each image's label and for the hidden-burst test. Quarantine = set aside with a recorded reason, never used for training or testing.
 
 **Likely question:** How many did you exclude? → 310 of the 8,872 drone recordings (8,060 images), because they had no annotated burst; 215 of them are DJI.
 
@@ -154,6 +164,8 @@ training.
 **Say:** If a recording's clean version is in training and its noisy version is in the test set, the
 test is not a real test. We split by recording group, freeze the split, and never change it.
 
+**Terms:** training set = images the model learns from (70%). Validation set = images used to make every choice: which epoch to keep, which settings, which final models (15%). Test set = images used once at the very end for the honest score (15%). Group = a recording's 26 noise copies plus its 20 neighbouring recordings, which always stay together. Leakage = the test set containing near-copies of training images, which makes scores look better than they are. Split hash (fingerprint) = a code that changes if the split ever changes, so we can prove it stayed frozen.
+
 **Likely question:** Is grouping by sample enough? → Not quite, so we went further: neighbouring sample numbers look like slices of one longer recording, so blocks of 20 neighbours stay in the same split. The dataset has no recording ID, so a little risk remains, and we say so.
 
 **Evidence:** VERIFIED, `docs/SPLIT_PROTOCOL.md` (split hash `ddfcbce03785a3af`)
@@ -174,6 +186,8 @@ test is not a real test. We split by recording group, freeze the split, and neve
 **Say:** Before trusting a neural network's score, we check what a rule based only on overall
 brightness achieves. Here, 39 brightness numbers and a straight-line classifier got every clean
 validation image right. Our CNN matched that but did not beat it.
+
+**Terms:** baseline = a deliberately simple method to compare against. Majority class = always answer drone, the bigger class. Logistic regression = the simplest classifier: a weighted sum of a few numbers turned into a yes/no answer, a straight dividing line; it cannot see shapes. Brightness (one number) = the image's average pixel value. Energy (39 numbers) = simple brightness statistics: average, spread, brightest and darkest levels, and average brightness along rows and columns. Accuracy = share of images classified correctly. VALIDATION = these numbers come from the validation set. SNR 10–20 dB = only the clean images.
 
 **Evidence:** VALIDATION ONLY, `docs/RESULTS.md` Table 1
 
@@ -198,6 +212,8 @@ SNR the background images are simply brighter, and the gap closes as noise is ad
 painted over every annotated drone burst and asked a CNN trained on clean images again: at high SNR it
 still said drone almost every time, so it was not looking at the bursts. Only between about −10 and
 −4 dB did hiding the bursts remove its detections.
+
+**Terms:** anechoic chamber = a room lined with material that absorbs radio waves: no echoes, no outside signals. Confound = a hidden difference between the classes that a model can use instead of the real signal; here the room. Mean pixel value = average brightness on a 0–255 scale. Hidden-burst test = we painted every annotated burst over with background pixels from the same image and asked the model again; if it still says drone, it is not looking at the bursts.
 
 **Likely question:** Then what is the result worth? → It shows how well these methods separate these recordings and how the two models compare under noise. Trained on all noise levels, our CNN beats the brightness rule (0.966 against 0.911 validation accuracy) and does respond to the bursts: hiding them cut its drone detections by more than half. It does not show that this would work in a real, busy radio environment.
 
@@ -224,6 +240,8 @@ itself during training. Pooling then keeps only the strongest response in each 2
 halves the image and makes the network care less about exactly where a pattern is. Early layers find
 edges and streaks; deeper layers combine them into patterns like a series of bursts.
 
+**Terms:** convolution = sliding a small filter over the image and scoring each position. Filter (kernel) = a tiny grid of numbers, here 3×3, that responds to one pattern such as a vertical line. Weights = those numbers; training adjusts them. Feature map = the grid of scores, showing where the pattern is. ReLU = keeps positive scores and sets negative ones to zero. Pooling = keeps the strongest score in each 2×2 block, halving the size.
+
 **Evidence:** n/a (concept)
 
 ## Slide 10: Our scratch CNN — four convolution stages, trained from random weights
@@ -242,6 +260,8 @@ finally 14, while the number of feature maps grows from 32 to 256. Average pooli
 parameters, all random at the start: no pretrained weights anywhere. We train it with cross-entropy loss
 and the AdamW optimiser, and keep the epoch that scores best on validation data.
 
+**Terms:** channel = one feature map; more channels means more patterns detected at once (32 up to 256). BatchNorm (batch normalisation) = rescales values between layers so training stays stable. ReLU = sets negative values to zero. MaxPool = keeps the largest value in each 2×2 block, halving the image. Average pooling = averages each feature map over the whole image into one number. Parameters = all the adjustable weights in the network. Random weights = the network starts knowing nothing.
+
 **Evidence:** VERIFIED, output of `python -m drone_rf.cli model-summary`
 
 ## Slide 11: ResNet18 reuses ImageNet knowledge through transfer learning
@@ -253,6 +273,8 @@ last layer, train the head, then fine-tune.
 - Skip connections in one picture
 - Freeze → train head → unfreeze at lower learning rate
 - Grayscale copied to three channels
+
+**Terms:** ResNet = residual network. Skip connection = each block adds its input back to its output, so it only learns a correction (the residual) and deep networks train well. ImageNet = 1.2 million everyday photos in 1,000 categories; ImageNet weights = what ResNet18 learned from them. Transfer learning = reusing those weights for a new task. Head = the last layer, replaced by a 2-class one. Backbone = all the layers before it. Freeze = keep weights fixed. Fine-tune = let all weights adjust slightly. Learning rate = how big each adjustment step is. Epoch = one pass over all training images. Macro-F1 = a score from 0 to 1 that weights both classes equally (explained on the results slide).
 
 **Likely question:** Why would photo features help on spectrograms? → The early layers of an ImageNet network detect edges, lines and textures, and drone bursts are bright lines on a textured background. Whether that helps had to be measured: with noisy training data ResNet18 made about a quarter of our CNN's test errors, but we cannot yet say whether that comes from pretraining or from its bigger architecture.
 
@@ -285,6 +307,8 @@ here looked at the test set. One lesson came before these runs: trained on clean
 scratch CNN reached just 0.713 accuracy on noisy validation images, so training on all noise levels was
 the biggest single improvement in the project.
 
+**Terms:** epoch = one pass over all 7,195 training images. Training curve = loss and accuracy after each epoch. Loss (cross-entropy) = how wrong the model's answers are; training lowers it. Kept epoch = the epoch with the best validation macro-F1, saved as the final model. Colab GPU = Google's free online computer with a graphics card, much faster than a laptop processor. C1 and C1b = our names for the final scratch CNN and the final ResNet18, both trained on all noise levels.
+
 **Evidence:** final runs on Colab (`artifacts/runs_colab/<run>/meta.json`): scratch CNN 10 epochs, kept
 epoch 10, 2.9 minutes; ResNet18 2 head-only + 6 fine-tuning epochs, kept epoch 7, 2.8 minutes. Earlier
 laptop runs on clean images: scratch CNN 18 epochs, best at epoch 13, 43 minutes on CPU; ResNet18 9
@@ -316,6 +340,8 @@ number was typed by hand. The honest result is that none of the eight changes be
 closest, a stronger weight decay, scored 0.937 against 0.940, which is within noise. Six epochs is a
 screening budget, so this says these changes did not help at that budget on one run each, not that
 augmentation never helps. A full 10-epoch run of the closest change was not made.
+
+**Terms:** augmentation = slightly changing training images (here: random crop, blanking a narrow band along either image axis) so the model generalises. Hyperparameter = a training setting chosen by us, not learned: learning rate (step size), weight decay (a penalty that keeps weights small), batch size (images per update). T0 to T8 = the nine tuning runs; T0 is the unchanged baseline. Drone recall = share of real drone images the model found. False-positive rate = share of background images wrongly called drone. Screening budget = only 6 epochs per run, to compare many settings quickly.
 
 **Likely question:** Why not flip the images like in normal image augmentation? → A flipped spectrogram reverses time or frequency, so it shows something no real radio recording could produce. We only tried small crops and narrow masked bands, and none of them beat the baseline.
 
@@ -368,6 +394,8 @@ recordings neither model had seen in any form. The scratch CNN got 96.2% and Res
 15 mistakes on 1,541 images, about the same as on validation, and here the uncertainty ranges no longer
 overlap. It is still one training run per model.
 
+**Terms:** C1 = final scratch CNN, C1b = final pretrained ResNet18, both trained on all 26 noise levels (A1 and B1 were the earlier clean-only versions; A0 the baselines). Accuracy = share correct. Precision = of the images called drone, how many really were. Recall = of the real drone images, how many were found. F1 = one score combining precision and recall. Macro-F1 = the average of the drone F1 and the background F1, so the bigger class cannot hide a weak smaller one: always saying drone gets 0.684 accuracy but only 0.406 macro-F1. 95% interval = the range the true score probably lies in, computed by resampling whole recording groups. False-positive rate = background images wrongly called drone. TEST = the held-out test set, used once.
+
 **Likely question:** Is ResNet18 better because it is pretrained? → We do not know. It differs from our CNN in two ways at once: ImageNet weights, and a much bigger network with skip connections. Training a ResNet18 from random weights would separate the two; that is on our next-steps slide.
 
 **Evidence:** VALIDATION, `docs/RESULTS.md` Table 4, `artifacts/results/compare_val_colab.csv`; TEST
@@ -394,6 +422,8 @@ images called drone, 18 for the scratch CNN and 8 for ResNet18 out of 528. Botto
 drones: 39 and 22 out of 1,143. A missed drone and a false alarm are different mistakes, which is why
 we count them separately. On the test set it was 19 and 7 false alarms out of 475, and 39 and 8 missed
 drones out of 1,066.
+
+**Terms:** confusion matrix = a 2×2 table: rows are the truth, columns are the model's answer. Diagonal = correct. Top right = false alarm (background called drone). Bottom left = missed drone (drone called background). VALIDATION and TEST = which set the counts come from.
 
 **Likely question:** Which mistake is worse? → It depends on the use. Missing a drone matters most when protecting something like an airport; false alarms matter when every alarm sends someone to check. That is why we report both instead of only accuracy.
 
@@ -445,6 +475,8 @@ rule on 53%. Each level has only 52–84 images, so we look at bands, not single
 shows the same shape with a wider gap: at −30 and −28 dB the scratch CNN is right on 69% and ResNet18
 on 91%.
 
+**Terms:** SNR (dB) on the x-axis = noise level; lower means more noise, −30 dB is the noisiest. Per level = 50 to 84 images at each noise level, so single points are rough; compare bands of levels. Legend names: c1_scratch_cnn_all_snr = scratch CNN (C1), c1b_resnet18_all_snr = ResNet18 (C1b), a0_energy = the 39-number brightness baseline.
+
 **Likely question:** Why does it fail at −30 dB? → At −30 dB the added noise has 1,000 times the power of the signal, so the bursts are almost or completely buried. We have not shown whether they are truly invisible or just unlike what the model learned from.
 
 **Evidence:** VALIDATION, `docs/RESULTS.md` Tables 2–4 and "Error galleries"; TEST, `docs/RESULTS.md`
@@ -475,6 +507,8 @@ when it is wrong, it is usually very sure. At 0 dB and above the scratch CNN mis
 ResNet18 one. This tells us where the models fail, not why: we have not yet compared the missed
 images with the automatic burst boxes.
 
+**Terms:** error gallery = every image a model got wrong, sorted by noise level. False alarm = background called drone; missed drone = drone called background. Score = the model's drone probability from 0 to 1 (not calibrated). Confidently wrong = a wrong answer with a score above 0.9 or below 0.1.
+
 **Likely question:** Does the gallery tell you why the model failed? → No, only where: which images fail, at which noise level, and whether as a false alarm or a missed drone. The why is a hypothesis we then test, as the hidden-burst test did for the bursts.
 
 **Evidence:** VALIDATION ONLY, `artifacts/figures/errors/<run>_val/` (`error_counts.csv`, `errors.csv`,
@@ -498,6 +532,8 @@ our own network once both were trained on noisy images. What we cannot claim: an
 drone detection, unknown drone types, or where a transmitter is. Because the classes were recorded in
 different rooms, part of what the models learn may be the room. We also do not know whether ResNet18 wins
 because of pretraining or its architecture, and the labels were drawn automatically, not by people.
+
+**Terms:** C1b = the final pretrained ResNet18. Pretraining versus architecture = ResNet18 differs from our CNN both in its ImageNet starting weights and in its bigger design with skip connections; we cannot yet tell which makes it better. Hidden-burst test = painting over the annotated bursts to see whether a model uses them. Automatic labels = the burst boxes were drawn by a program, not people.
 
 **Evidence:** limitations are known now (`docs/CONFOUNDS_AND_LIMITATIONS.md`); findings from validation
 data and the one test evaluation (2026-12-10) in `docs/RESULTS.md`
@@ -524,6 +560,8 @@ from one training run. We would run the hidden-burst test on ResNet18 too, with 
 And we would try larger input images, since shrinking from 640 to 224 pixels makes thin bursts fade, and
 use more of the dataset, so each noise level has more than 50 to 70 test images.
 
+**Terms:** random seed = the starting number for the randomness in training; different seeds give slightly different models, so repeats show how stable a result is. Control experiment = the same test with the key ingredient removed; here, painting over random patches away from the bursts. Input size = the images are shrunk from 640×640 to 224×224 pixels before the model sees them.
+
 **Evidence:** `docs/RESULTS.md` ("Not yet run") and `docs/CONFOUNDS_AND_LIMITATIONS.md`; image counts
 from `docs/DATASET_AUDIT.md`
 
@@ -547,6 +585,8 @@ pixels. The scores are not calibrated probabilities, and three images are an ill
 evidence: the evidence is the test table you saw earlier. If the live demo is not possible, we open the
 results notebook instead: it rebuilds every chart in this talk from the saved results in a few seconds.
 Then we take questions.
+
+**Terms:** CPU = the laptop's ordinary processor, no graphics card. Checkpoint = the saved file with a trained model's weights (c1b_resnet18_all_snr.pt). Test images = from the held-out test set, never used in training. Uncalibrated score = the model's 0-to-1 output; useful for ranking, but not a true probability.
 
 **Likely question:** Can it detect a drone flying in this room? → No. It classifies prepared
 spectrogram images from this dataset; there is no radio receiver in the loop.
