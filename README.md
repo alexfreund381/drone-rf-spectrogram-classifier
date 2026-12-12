@@ -4,27 +4,112 @@ Intro to AI team project: classify grayscale radio-frequency spectrograms as **d
 **Wi-Fi/Bluetooth background only**, using (A) a CNN trained from scratch and (B) an
 ImageNet-pretrained ResNet18, and compare them across signal-to-noise ratios.
 
-> **Status (2026-12-06).** Due **2026-12-15**, presented in class the same day; the whole team owns
-> every part. Run on real images (validation split only): the baselines (A0), the scratch CNN and the
-> pretrained ResNet18 trained on clean images (A1, B1), and, on a Colab GPU on 2026-12-03, both
-> networks trained on all SNR levels (C1 and C1b), the nine tuning runs (T0–T8) and the error
-> galleries. Headline validation numbers (macro-F1, all 26 noise levels): pretrained ResNet18 **0.979**,
-> scratch CNN **0.961**, brightness baseline 0.898. None of the eight tuning changes beat the T0 baseline
-> (0.940). Most remaining errors of both networks are at −30 and −28 dB. The final models (C1 and C1b) were chosen on
-> 2026-12-08 ([docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) §2b) and evaluated **once on the test split**
-> on 2026-12-10 (1,541 images): pretrained ResNet18 accuracy **0.990**, macro-F1 **0.989**; scratch CNN
-> accuracy **0.962**, macro-F1 **0.956**. Results: [docs/RESULTS.md](docs/RESULTS.md); everything tried:
-> [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md). The professor has approved the dataset and task.
+> **Status (2026-12-12): complete.** Both models are trained, were chosen on validation data, and were
+> evaluated once on the held-out test split (2026-12-10). The final models are published as the GitHub
+> Release `models-v1`, and the live demo and the slide deck are ready for the in-class presentation on
+> 2026-12-15. The professor approved the dataset and task.
+
+| Model (trained on all 26 noise levels) | Validation accuracy | Validation macro-F1 | Test accuracy | Test macro-F1 (95% interval) | Test errors (of 1,541) |
+|---|---|---|---|---|---|
+| Always say "drone" (baseline) | 0.684 | 0.406 | — | — | — |
+| Brightness, 39 numbers + logistic regression (baseline) | 0.911 | 0.898 | — | — | — |
+| **Scratch CNN** (our own, random initialisation) | 0.966 | 0.961 | **0.962** | 0.956 (0.939–0.968) | 58 |
+| **Pretrained ResNet18** (ImageNet, fine-tuned) | 0.982 | 0.979 | **0.990** | 0.989 (0.980–0.994) | 15 |
+
+Baselines were not run on the test split; only the two chosen models were. Full tables:
+[docs/RESULTS.md](docs/RESULTS.md).
 
 This project is about passive RF emissions, not radar. It makes no claim about detecting drones in
 the real world.
+
+## How it works
+
+**1. Data.** The dataset has 333,164 spectrograms, but they are only 12,814 recordings: each recording
+is provided at 26 levels of added noise, from −30 to +20 dB signal-to-noise ratio (SNR). A spectrogram
+is a picture of radio power over time and frequency: brighter pixels mean a stronger signal. Instead
+of downloading the 101 GB archive, `index-labels` reads just the label files at the end of it (285 MB)
+over HTTP range requests, and `fetch-regions` downloads 12 slices of it (3.2 GB, 10,407 images). The
+archive's order is shuffled, so the sample's mix of drone systems matches the full dataset.
+
+**2. Labels.** An image is `drone_rf` if its file name names one of the six drone systems *and* the
+dataset's automatic annotation found at least one burst; it is `background_rf` if it is a Wi-Fi/Bluetooth
+recording with no burst. Anything else is set aside with a recorded reason (310 drone recordings had no
+annotated burst). The network only ever sees pixels; file names, tags and noise levels are used for
+analysis only.
+
+**3. Validation strategy.** A random split would put the clean copy of a recording in training and its
+noisy copy in the test set. So the split is by group: all 26 noise copies of a recording, and blocks of
+20 neighbouring recordings (which turned out to be related), always go to the same split. Groups are
+split about 70 / 15 / 15 per drone system with a fixed seed: 646 groups, 450 train, 98 validation,
+98 test, giving 7,195 training, 1,671 validation and 1,541 test images. The split was frozen from the
+labels before any image was downloaded (fingerprint `ddfcbce03785a3af`), an automated test fails if a
+group appears in two splits, and evaluation refuses to run if the split file has changed.
+Every choice (epochs, augmentation, hyperparameters, which models to keep) used the validation split;
+the test split was used once per final model, after the choice was written down.
+
+**4. Input.** Each 640×640 PNG is resized to 224×224 grayscale. The scratch CNN normalises with the
+training images' mean and spread; the ResNet18 copies the grayscale image into three channels and uses
+ImageNet's normalisation, which its pretrained weights expect. Normalisation is stored inside each
+model, so a saved checkpoint cannot be used with the wrong statistics.
+
+**5. Models.**
+
+| | Scratch CNN (`ScratchCNN`) | Pretrained ResNet18 (`ResNet18Classifier`) |
+|---|---|---|
+| Design | ours: 4 stages of 3×3 convolution → batch norm → ReLU → 2×2 max pooling (224 → 14 pixels, 32 → 256 channels), average pooling, dropout 0.3, 2 outputs | torchvision ResNet18 with skip connections; last layer replaced by a 2-output layer |
+| Parameters | 388,834 | 11,177,538 |
+| Starting weights | random | ImageNet (`IMAGENET1K_V1`) |
+| Training | all layers, AdamW, learning rate 0.001 with a cosine schedule, 10 epochs | first only the new layer (1,026 parameters, 2 epochs), then all layers at learning rate 0.0001 with early stopping |
+
+Both use cross-entropy loss and batch size 32, train on all 26 noise levels, and keep the epoch with
+the best validation macro-F1. Training on clean images only was tried first and failed on noisy images
+(0.713 accuracy for the same CNN), which is why the final models train on every noise level.
+
+**6. Tuning.** Nine runs of the scratch CNN (T0–T8), each changing exactly one thing against the same
+baseline: four data augmentations (random crop, masking a band along either image axis, all combined;
+no flips, because a flipped spectrogram is not a real recording) and four training settings (learning
+rate down and up, weight decay, batch size). `tune` logs every run automatically to
+[docs/EXPERIMENTS.md](docs/EXPERIMENTS.md). None beat the baseline (macro-F1 0.940; closest: weight
+decay, 0.937), so the baseline settings were kept.
+
+**7. Evaluation and error analysis.** Every model is compared with three baselines that learn no image
+features: always "drone", logistic regression on the mean brightness, and on 39 brightness statistics.
+Metrics are accuracy, balanced accuracy, precision, recall, F1 per class and macro-F1, a confusion
+matrix, results per noise level, per drone system, and per recording group, with 95% intervals that
+resample recording groups rather than images. `error-gallery` shows every misclassified validation
+image by noise level, and `confound-check` paints over the annotated bursts to see whether a model
+relies on them.
+
+**What we found.**
+- On clean images, a brightness rule alone is perfect: the drone and background recordings were made in
+  different rooms (anechoic chamber against university building), and background images are brighter.
+  Clean images therefore cannot rank the models.
+- What the models were trained on mattered most: training on all noise levels raised the scratch CNN
+  from 0.713 to 0.962 validation accuracy (same laptop, same settings; 0.966 on Colab).
+- With noisy training data, the pretrained ResNet18 makes about a quarter of the scratch CNN's test
+  errors; almost all of the gap is at −30 to −26 dB. Whether that comes from pretraining or from the
+  bigger architecture is not yet known.
+- Limits and next steps: [docs/CONFOUNDS_AND_LIMITATIONS.md](docs/CONFOUNDS_AND_LIMITATIONS.md) and the
+  "What we would do next" slide.
+
+**Code map** (`src/drone_rf/`; every command is `python -m drone_rf.cli <command>`):
+
+| Stage | Modules |
+|---|---|
+| Data and labels | `sources`, `archive`, `annotations`, `manifest`, `synthetic` (fake test data) |
+| Split and input | `splits`, `preprocessing`, `dataset` |
+| Models and training | `models`, `train`, `tuning`, `experiments` |
+| Evaluation | `evaluate`, `baselines`, `confounds`, `error_gallery`, `final_eval`, `visualization` |
+| Using the models | `infer`, `demo`, `release` (download the published models) |
+| Presentation | `deck`, `presentation_figures` |
+| Command line | `cli`, `cli_train` |
 
 ## Start here
 
 | Read | For |
 |---|---|
 | [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) | Status, assignment steps, architecture, testing strategy, experiments, next steps |
-| [docs/RESULTS.md](docs/RESULTS.md) | Measured validation results and what they do and do not show |
+| [docs/RESULTS.md](docs/RESULTS.md) | All validation and test results and what they do and do not show |
 | [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | Every run tried, what changed, and the automatic tuning log |
 | [notebooks/results_walkthrough.ipynb](notebooks/results_walkthrough.ipynb) | **Start here for results.** Every result from the committed files: data, split, baselines, both models, tuning, the one test evaluation, errors. Runs end-to-end in under a minute on a laptop (no GPU, no download) |
 | [docs/presentation/LIVE_DEMO.md](docs/presentation/LIVE_DEMO.md) | Download the final models and run or rehearse the live demo |
