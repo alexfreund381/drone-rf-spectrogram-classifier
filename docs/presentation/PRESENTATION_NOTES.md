@@ -549,8 +549,7 @@ results notebook instead: it rebuilds every chart in this talk from the saved re
 Then we take questions.
 
 **Likely question:** Can it detect a drone flying in this room? → No. It classifies prepared
-spectrogram images from this dataset; there is no radio receiver in the loop (Q&A "What does the live
-demo show, and what does it not show?").
+spectrogram images from this dataset; there is no radio receiver in the loop.
 
 **Evidence:** VERIFIED 2026-12-12 on the development server: `download-models` and `demo` run from the
 release; drone scores of C1b on the three images 1.000, 0.000, 1.000 (C1: 1.000, 0.000, 0.542), equal
