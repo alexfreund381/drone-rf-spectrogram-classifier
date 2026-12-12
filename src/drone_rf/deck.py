@@ -1184,7 +1184,7 @@ def s13_results(c: Ctx, title: str):
     add_table(s, X0, Y0 + 0.42, CW, rows, [5.0, 1.6, 3.0, 1.2], row_h=0.36, size=15, bold_rows=(4,))
     y = Y0 + 0.42 + 0.36 * 5 + 0.25
     right = test_pill(s, X0, y)
-    add_text(s, right + 0.2, y + 0.03, 8.5, 0.3, "1,541 images, 98 groups · baselines not evaluated on test", 13, MUTED)
+    del right  # no caption next to the TEST pill (team decision, 2026-12-12)
     rows = [["Model", "Accuracy", "Macro-F1 (95% interval)", "Drone recall", "False-positive rate", "Errors"],
             ["Scratch CNN (C1)", "0.962", "0.956 (0.939–0.968)", "0.963", "0.040", "58"],
             ["Pretrained ResNet18 (C1b)", "0.990", "0.989 (0.980–0.994)", "0.992", "0.015", "15"]]
