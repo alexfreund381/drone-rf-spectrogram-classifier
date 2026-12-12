@@ -34,7 +34,7 @@ must be able to answer questions on every slide. The time limit has not been giv
 drones.
 
 **On the slide:**
-- Title, team names
+- Title and date
 - One drone spectrogram next to one background spectrogram
 
 **Visual:** `artifacts/figures/presentation/example_drone.png` (FutabaT14, +20 dB) and

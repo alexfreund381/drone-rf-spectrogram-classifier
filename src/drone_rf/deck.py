@@ -769,7 +769,7 @@ def s01_title(c: Ctx, title: str):
     sub = _ph(s, 1).text_frame
     sub.text = "Intro to AI team project · scratch CNN vs pretrained ResNet18"
     p = sub.add_paragraph()
-    p.text = "Team: [names] · 15 December 2026"
+    p.text = "15 December 2026"
     for para, col in zip(sub.paragraphs, (BODY, MUTED), strict=True):
         para.alignment = PP_ALIGN.LEFT
         for r in para.runs:
@@ -789,7 +789,6 @@ def s01_title(c: Ctx, title: str):
     c.deck_notes += [
         "The two images are clear high-SNR examples from our image sample (samples 1335 and 10006), made by "
         "python -m drone_rf.cli presentation-figures.",
-        "Replace [names] with the team's names.",
     ]
     return s
 
