@@ -3,7 +3,7 @@
 Slide-by-slide source material. Format and rules are in
 [../DOCUMENTATION_GUIDE.md](../DOCUMENTATION_GUIDE.md) §4. Build the deck from this file.
 
-**The deck:** [drone_rf_deck.pptx](drone_rf_deck.pptx) (19 slides, PowerPoint) is built from this file
+**The deck:** [drone_rf_deck.pptx](drone_rf_deck.pptx) (20 slides, PowerPoint) is built from this file
 by `python -m drone_rf.cli deck`: slide titles and speaker notes are read from the blocks below, and
 every number on a slide must also appear here (`tests/test_deck.py`). After changing this file,
 rebuild the deck and commit both. How it works: [../technical/presentation_deck.md](../technical/presentation_deck.md).
@@ -35,12 +35,15 @@ drones.
 
 **On the slide:**
 - Title and date
+- Why it matters: a drone's radio link to its remote control can give it away
 - One drone spectrogram next to one background spectrogram
 
 **Visual:** `artifacts/figures/presentation/example_drone.png` (FutabaT14, +20 dB) and
 `example_background.png` (Wi-Fi/Bluetooth, +20 dB), from `python -m drone_rf.cli presentation-figures`.
 
-**Say:** Drones and their controllers communicate by radio. We asked whether a neural network can
+**Say:** Drones and their controllers communicate by radio, and that radio link is one way to notice a
+drone that should not be there, for example near an airport or a crowded event, even when it is too
+small or too far away to see. We asked whether a neural network can
 recognize that radio traffic in an image and tell it apart from everyday Wi-Fi and Bluetooth. We built
 one network from scratch and compared it with a pretrained ResNet18.
 
@@ -505,6 +508,31 @@ because of pretraining or its architecture, and the labels were drawn automatica
 
 **Evidence:** limitations are known now (`docs/CONFOUNDS_AND_LIMITATIONS.md`); findings from validation
 data and the one test evaluation (2026-12-10) in `docs/RESULTS.md`
+
+## Slide 17a: What we would do next
+
+**The one thing the audience should remember:** The most important next step is testing on drone and
+background signals recorded in the same real radio environment.
+
+**On the slide:**
+- Record drone and background signals in the same place, so the room can no longer give the answer away
+- Train a ResNet18 from random weights, to tell whether pretraining or the architecture makes it better
+- Repeat each model with several random seeds (one training run each so far)
+- Run the hidden-burst test on ResNet18, with a control that paints over patches away from the bursts
+- Use larger inputs: images are shrunk from 640 to 224 pixels, so thin bursts fade
+- Use more of the data: 10,407 of the 333,164 images, so only 50–70 test images per noise level
+
+**Say:** If we had more time, the first thing we would change is the data, not the model: we would test
+on drone and background signals recorded in the same real radio environment, so that the recording room
+could no longer give the answer away. Next, we would train a ResNet18 from random weights; that tells us
+whether ResNet18 wins because of its ImageNet pretraining or simply because it is a bigger network with
+skip connections. We would repeat every model with several random seeds, because each result so far comes
+from one training run. We would run the hidden-burst test on ResNet18 too, with a control experiment.
+And we would try larger input images, since shrinking from 640 to 224 pixels makes thin bursts fade, and
+use more of the dataset, so each noise level has more than 50 to 70 test images.
+
+**Evidence:** `docs/RESULTS.md` ("Not yet run") and `docs/CONFOUNDS_AND_LIMITATIONS.md`; image counts
+from `docs/DATASET_AUDIT.md`
 
 ## Slide 18: Live demo and questions
 

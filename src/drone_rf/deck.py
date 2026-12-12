@@ -735,10 +735,12 @@ def s01_title(c: Ctx, title: str):
     s = c.prs.slides.add_slide(layout(c.prs, "Title Slide"))
     s.shapes.title.text = title
     sub = _ph(s, 1).text_frame
-    sub.text = "Intro to AI team project · scratch CNN vs pretrained ResNet18"
+    sub.text = "Radio links can give away drones near airports or events"
+    p = sub.add_paragraph()
+    p.text = "Intro to AI team project · scratch CNN vs pretrained ResNet18"
     p = sub.add_paragraph()
     p.text = "15 December 2026"
-    for para, col in zip(sub.paragraphs, (BODY, MUTED), strict=True):
+    for para, col in zip(sub.paragraphs, (INK, BODY, MUTED), strict=True):
         para.alignment = PP_ALIGN.LEFT
         for r in para.runs:
             r.font.size = Pt(18)
@@ -1318,6 +1320,35 @@ def s17_limits(c: Ctx, title: str):
     return s, "docs/CONFOUNDS_AND_LIMITATIONS.md · docs/RESULTS.md"
 
 
+def s17a_improvements(c: Ctx, title: str):
+    s = _new_slide(c.prs, "Title Only", title)
+    cards = [
+        ("Same room for both classes", "Record drone and background signals in the same real radio environment, so "
+         "the room can no longer give the answer away.", VERMILLION),
+        ("ResNet18 from random weights", "Tells whether ImageNet pretraining or the architecture makes ResNet18 "
+         "better.", BLUE),
+        ("Several random seeds", "Each model was trained once; repeats show how stable the gap between them is.",
+         BLUE),
+        ("Hidden-burst test on ResNet18", "Plus a control that paints over patches away from the bursts.", BLUE),
+        ("Larger input images", "Images are shrunk from 640 to 224 pixels, so thin bursts fade.", BLUE),
+        ("More of the data", "We used 10,407 of 333,164 images: only 50–70 test images per noise level.", BLUE),
+    ]
+    cols, gap = 3, 0.3
+    w = (CW - (cols - 1) * gap) / cols
+    h = 2.05
+    for i, (head, body, col) in enumerate(cards):
+        x = X0 + (i % cols) * (w + gap)
+        y = Y0 + 0.05 + (i // cols) * (h + gap)
+        add_box(s, x, y, w, h, fill=PANEL)
+        add_box(s, x, y, w, 0.06, fill=col)
+        add_text(s, x + 0.25, y + 0.25, w - 0.5, 0.5, head, 17, INK, bold=True)
+        add_text(s, x + 0.25, y + 0.8, w - 0.5, h - 0.95, body, 15, BODY)
+    add_text(s, X0, Y0 + 2 * h + gap + 0.2, CW, 0.4,
+             "Most important first: the first card removes the confound behind our main limitation.", 14, MUTED,
+             italic=True)
+    return s, "docs/RESULTS.md (Not yet run) · docs/CONFOUNDS_AND_LIMITATIONS.md"
+
+
 def s18_demo(c: Ctx, title: str):
     s = _new_slide(c.prs, "Closing", title)
     add_text(s, X0, Y0, CW, 0.4, "One command classifies a prepared spectrogram:", 18, BODY)
@@ -1356,12 +1387,12 @@ SLIDES = [
     SlideSpec("15", 4, s15_snr, "Both networks are nearly perfect down to about −20 dB; at −30 and −28 dB "
               "ResNet18 holds up better"),
     SlideSpec("16", 4, s16_errors, "Most mistakes are drones missed at −30 and −28 dB"),
-    SlideSpec("17", 4, s17_limits), SlideSpec("18", 4, s18_demo),
+    SlideSpec("17", 4, s17_limits), SlideSpec("17a", 4, s17a_improvements), SlideSpec("18", 4, s18_demo),
 ]
 
 EXPECTED_LAYOUTS = ["Title Slide", "Diagram", "Table", "Diagram", "Table", "Diagram", "Figure", "Diagram",
                     "Diagram", "Diagram", "Diagram", "Two Figures", "Two Columns", "Table", "Two Figures",
-                    "Two Figures", "Two Figures", "Two Columns", "Closing"]
+                    "Two Figures", "Two Figures", "Two Columns", "Title Only", "Closing"]
 
 
 def build_deck(out: Path, root: Path = Path(".")) -> Path:
