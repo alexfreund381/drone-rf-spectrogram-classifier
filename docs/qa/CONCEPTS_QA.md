@@ -810,9 +810,8 @@ by hand, but a hand edit is lost the next time someone rebuilds.
 Validation numbers sit next to a blue VALIDATION mark and test numbers next to a vermillion "TEST ·
 evaluated once 2026-12-10" mark, so no one mixes them up while presenting. Each slide's speaker notes
 hold the spoken text from the notes file, the one thing to remember, the likely question and the
-evidence. Where the notes file has no spoken text yet (slides 9–12, 17, 18), the notes say so instead
-of inventing a script. Figures the notes file still lists as "TO CREATE" appear as dashed "Figure to
-add" frames (slides 3 and 4), not as stand-ins.
+evidence. If a slide had no spoken text in the notes file, its speaker notes would say so instead of
+inventing a script; since 2026-12-12 every slide has spoken text, and no slide uses a stand-in figure.
 
 **Follow-up you might get:** *Does the test prove the numbers on the slides are right?* No. It proves
 each number on a slide also appears in the notes file, so it catches typos and invented numbers. It
