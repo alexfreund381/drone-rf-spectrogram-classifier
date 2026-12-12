@@ -136,6 +136,16 @@ retrained because the checkpoints are on Drive); (3) in section 6 change
 `CONFIRM_TEST_SPLIT_IS_USED_ONCE` to `True` and run it. It prints overall and per-SNR tables with
 denominators and saves everything next to the runs on Drive. Never re-tune afterwards.
 
+## Build the slide deck
+
+```
+pip install -e ".[deck]"          # python-pptx; already included in .[dev]
+python -m drone_rf.cli deck       # writes docs/presentation/drone_rf_deck.pptx
+```
+
+The deck is built from `docs/presentation/PRESENTATION_NOTES.md` and `artifacts/figures/`; see
+[docs/technical/presentation_deck.md](docs/technical/presentation_deck.md).
+
 All commands: `python -m drone_rf.cli --help`.
 
 ## Rules for contributors

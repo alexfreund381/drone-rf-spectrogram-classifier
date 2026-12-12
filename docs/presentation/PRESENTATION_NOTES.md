@@ -3,6 +3,11 @@
 Slide-by-slide source material. Format and rules are in
 [../DOCUMENTATION_GUIDE.md](../DOCUMENTATION_GUIDE.md) §4. Build the deck from this file.
 
+**The deck:** [drone_rf_deck.pptx](drone_rf_deck.pptx) (19 slides, PowerPoint) is built from this file
+by `python -m drone_rf.cli deck`: slide titles and speaker notes are read from the blocks below, and
+every number on a slide must also appear here (`tests/test_deck.py`). After changing this file,
+rebuild the deck and commit both. How it works: [../technical/presentation_deck.md](../technical/presentation_deck.md).
+
 **State on 2026-12-10:** dataset counts, model sizes, and validation results for the baselines, the
 scratch CNN and the pretrained ResNet18 (trained on clean images, and trained on all SNR levels, C1 and
 C1b), the tuning sets T0–T8 and the error galleries for C1 and C1b are filled in (slides 12a, 13–17;

@@ -791,3 +791,32 @@ The notebook only reads the predictions saved by the one evaluation; it does not
 test images.
 
 *Status: draft · Evidence: VERIFIED (notebook executed 2026-12-12, no errors)*
+
+### Q: How was the slide deck made, and where do its numbers come from?
+
+**Short answer:** A script builds the PowerPoint file from our presentation notes and the figures in
+the repository, so every title, number and speaker note on a slide is copied from files we can point
+to, and a test fails if a slide shows a number the notes file does not contain.
+
+**Explanation:** Making slides by hand invites small copying mistakes: a 0.979 typed as 0.997, or an
+old number left on a slide after the results changed. Instead, `python -m drone_rf.cli deck` reads
+`docs/presentation/PRESENTATION_NOTES.md` (the slide titles, what to say, the evidence) and the figures
+in `artifacts/figures/`, and writes `docs/presentation/drone_rf_deck.pptx`. Think of the notes file as
+the recipe and the deck as the dish: if the recipe changes, we cook it again rather than editing the
+plate. The analogy stops there: the deck is still an ordinary PowerPoint file, and anyone can edit it
+by hand, but a hand edit is lost the next time someone rebuilds.
+
+**In our project:** `src/drone_rf/deck.py`, explained in `docs/technical/presentation_deck.md`.
+Validation numbers sit next to a blue VALIDATION mark and test numbers next to a vermillion "TEST ·
+evaluated once 2026-12-10" mark, so no one mixes them up while presenting. Each slide's speaker notes
+hold the spoken text from the notes file, the one thing to remember, the likely question and the
+evidence. Where the notes file has no spoken text yet (slides 9–12, 17, 18), the notes say so instead
+of inventing a script. Figures the notes file still lists as "TO CREATE" appear as dashed "Figure to
+add" frames (slides 3 and 4), not as stand-ins.
+
+**Follow-up you might get:** *Does the test prove the numbers on the slides are right?* No. It proves
+each number on a slide also appears in the notes file, so it catches typos and invented numbers. It
+does not check that a number is in the right row, and the notes file itself is checked against
+`docs/RESULTS.md` and `artifacts/` by people, not by this test.
+
+*Status: draft · Evidence: VERIFIED (deck built and `tests/test_deck.py` passed, 2026-12-12)*
