@@ -2,7 +2,8 @@
 
 For whoever runs the demo on 2026-12-15. Follow it once on your own laptop **before** the day; the
 rehearsal is what makes the live run safe. Everything here uses commands that ran on the development
-server on 2026-12-12 (output pasted below). It has not yet been run on a teammate's laptop (PENDING).
+server on 2026-12-12 (output pasted below). It was also run on a teammate's Windows laptop (CPU only) on 2026-12-12: `download-models` passed all five
+fingerprint checks and `demo` gave 3 of 3 correct, about 20–40 ms per image after a 1.7 s model load.
 
 ## What the demo shows, in one sentence
 
