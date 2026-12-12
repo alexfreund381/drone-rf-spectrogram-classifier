@@ -1332,7 +1332,6 @@ def s18_demo(c: Ctx, title: str):
          ("open notebooks/results_walkthrough.ipynb. It runs in seconds, and every chart and table in this talk is "
           "in it.", {})]], 16, BODY, spacing=8)
     add_text(s, X0, 4.7, CW, 1.0, "Questions?", 44, INK, bold=True)
-    add_text(s, X0, 6.35, CW, 0.5, "github.com/alexfreund381/drone-rf-spectrogram-classifier", 16, MUTED)
     return s, "PLACEHOLDER — infer.py demo"
 
 
