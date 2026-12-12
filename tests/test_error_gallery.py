@@ -73,9 +73,10 @@ def test_gallery_files_and_index(pred, fixture_dir, tmp_path):
         assert (out / snr_figure_name(int(snr))).exists()
     for snr in set(pred.snr_db) - set(errors.snr_db):
         assert not (out / snr_figure_name(int(snr))).exists()  # no figure for a level without errors
-    index = (out / "index.md").read_text()
+    index = (out / "index.md").read_text(encoding="utf-8")
     assert "errors_by_snr.png" in index and "SYNTHETIC" in index
-    assert (out / "errors_by_snr.png").exists() and json.loads((out / "summary.json").read_text())["errors"] == len(errors)
+    summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
+    assert (out / "errors_by_snr.png").exists() and summary["errors"] == len(errors)
 
 
 def test_test_split_is_refused(pred, tmp_path, fixture_dir):
@@ -102,7 +103,7 @@ def test_cli_error_gallery_on_a_trained_run(splits, fixture_dir, tmp_path, capsy
     })
     out = tmp_path / "figs"
     assert main(["error-gallery", "--run", str(run), "--out", str(out), "--note", "SYNTHETIC"]) == 0
-    summary = json.loads((out / "gallery_smoke_val" / "summary.json").read_text())
+    summary = json.loads((out / "gallery_smoke_val" / "summary.json").read_text(encoding="utf-8"))
     pred = pd.read_csv(run / "predictions_val.csv")
     assert summary["errors"] == int((pred.y_true != pred.y_pred).sum())
     assert not (run / "predictions_test.csv").exists()

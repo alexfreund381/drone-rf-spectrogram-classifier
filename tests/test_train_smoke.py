@@ -44,10 +44,10 @@ def cnn_run(workdir, fixture_dir):
 def test_run_directory_contents_and_log_fields(cnn_run, splits):
     for name in ("config.yaml", "meta.json", "epochs.jsonl", "best.pt", "metrics_val.json", "predictions_val.csv"):
         assert (cnn_run / name).exists(), name
-    rows = [json.loads(line) for line in (cnn_run / "epochs.jsonl").read_text().splitlines()]
+    rows = [json.loads(line) for line in (cnn_run / "epochs.jsonl").read_text(encoding="utf-8").splitlines()]
     assert len(rows) == 6
     assert all(np.isfinite(r["train_loss"]) and np.isfinite(r["val_loss"]) for r in rows)
-    meta = json.loads((cnn_run / "meta.json").read_text())
+    meta = json.loads((cnn_run / "meta.json").read_text(encoding="utf-8"))
     for key in (
         "seed", "split_hash", "git_commit", "hardware", "optimizer_steps", "wall_seconds", "best_epoch",
         "train_class_counts", "parameters", "input_mean_std_from_train", "pretrained_weights",
@@ -59,7 +59,7 @@ def test_run_directory_contents_and_log_fields(cnn_run, splits):
 
 
 def test_loss_decreases_on_learnable_toy_data(cnn_run):
-    rows = [json.loads(line) for line in (cnn_run / "epochs.jsonl").read_text().splitlines()]
+    rows = [json.loads(line) for line in (cnn_run / "epochs.jsonl").read_text(encoding="utf-8").splitlines()]
     assert rows[-1]["train_loss"] < rows[0]["train_loss"]
 
 
@@ -69,7 +69,7 @@ def test_checkpoint_roundtrip_gives_identical_predictions(cnn_run, splits, fixtu
     b, _ = load_checkpoint(cnn_run / "best.pt")
     pa, pb = predict(a, ds), predict(b, ds)
     assert np.array_equal(pa.p_drone.to_numpy(), pb.p_drone.to_numpy())
-    saved = json.loads((cnn_run / "metrics_val.json").read_text())
+    saved = json.loads((cnn_run / "metrics_val.json").read_text(encoding="utf-8"))
     assert saved["per_image"]["tp"] == int(((pa.y_true == 1) & (pa.y_pred == 1)).sum())
     assert ckpt["in_mean"] == pytest.approx(float(a.in_mean))
 
@@ -95,7 +95,7 @@ def test_evaluate_on_test_split_is_logged(cnn_run):
     report = evaluate_checkpoint(cnn_run / "best.pt", "test", n_boot=20)
     assert report["split"] == "test" and report["n_images"] > 0
     assert (cnn_run / "metrics_test.json").exists()
-    assert len((cnn_run / "test_evaluations.log").read_text().splitlines()) == 1
+    assert len((cnn_run / "test_evaluations.log").read_text(encoding="utf-8").splitlines()) == 1
 
 
 def test_evaluate_refuses_changed_split(cnn_run, workdir, manifest):
@@ -119,10 +119,10 @@ def test_resnet_two_stage_training_offline(workdir, fixture_dir):
         train={"batch_size": 16, "epochs": 1, "head_epochs": 1, "lr": 1e-4, "patience": 0, "num_threads": 2},
     )
     run = train_run(cfg)
-    rows = [json.loads(line) for line in (run / "epochs.jsonl").read_text().splitlines()]
+    rows = [json.loads(line) for line in (run / "epochs.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [r["stage"] for r in rows] == ["head_only", "full"]
     assert rows[0]["trainable_params"] == 1026 and rows[1]["trainable_params"] > 11_000_000
-    meta = json.loads((run / "meta.json").read_text())
+    meta = json.loads((run / "meta.json").read_text(encoding="utf-8"))
     assert meta["pretrained_weights"] == "none (random init)"  # never mislabel random weights
 
 
@@ -178,7 +178,7 @@ def test_cli_help_and_end_to_end(tmp_path, capsys):
     assert main(["split", "--manifest", str(manifest), "--out", str(splits), "--seed", "1"]) == 0
     assert main(["extract", "--archive", str(tar), "--splits", str(splits), "--output", str(tmp_path / "sel")]) == 0
     assert len(list((tmp_path / "sel" / "images").glob("*.png"))) == 36 * 3
-    assert json.loads((summary / "summary.json").read_text())["n_images"] == 108
+    assert json.loads((summary / "summary.json").read_text(encoding="utf-8"))["n_images"] == 108
     capsys.readouterr()
 
 
@@ -203,7 +203,7 @@ def test_meta_reports_the_weights_the_run_started_from(workdir, fixture_dir, mon
         train={"batch_size": 16, "epochs": 1, "head_epochs": 0, "lr": 1e-4, "patience": 0, "num_threads": 2},
     )
     run = train_run(cfg)
-    assert json.loads((run / "meta.json").read_text())["pretrained_weights"] == "FAKE_PRETRAINED_FOR_TEST"
+    assert json.loads((run / "meta.json").read_text(encoding="utf-8"))["pretrained_weights"] == "FAKE_PRETRAINED_FOR_TEST"
     model, ckpt = train_module.load_checkpoint(run / "best.pt")
     assert ckpt["initial_weights"] == "FAKE_PRETRAINED_FOR_TEST"
     assert model.pretrained and model.weights_name == "FAKE_PRETRAINED_FOR_TEST"

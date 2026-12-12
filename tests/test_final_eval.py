@@ -86,7 +86,7 @@ def test_synthetic_run_is_evaluated_once_with_tables_and_denominators(tmp_path, 
     assert already_evaluated(run)  # the notebook skips this run on a resumed session
     with pytest.raises(RuntimeError, match="evaluated once"):
         require_not_yet_evaluated(run)  # a second evaluation is refused
-    assert len((run / "test_evaluations.log").read_text().splitlines()) == 1
+    assert len((run / "test_evaluations.log").read_text(encoding="utf-8").splitlines()) == 1
 
 
 def test_summarize_refuses_a_validation_report(tmp_path):

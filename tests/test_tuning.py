@@ -36,7 +36,7 @@ def tuning_dir(tmp_path, splits, fixture_dir):
 
 
 def _md_rows(path: Path) -> list[list[str]]:
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     table = text.split(LOG_MARKER, 1)[1].strip().splitlines()[2:]  # skip header + separator
     return [[c.strip() for c in line.strip("|").split(" | ")] for line in table]
 
@@ -45,18 +45,18 @@ def test_real_training_logs_one_row_per_run(tuning_dir):
     md, csv_path = tuning_dir / "EXPERIMENTS.md", tuning_dir / "log.csv"
     rows = run_set(load_sets(tuning_dir / "configs" / "sets.yaml")["mini"], md, csv_path, echo=lambda s: None)
     assert [r["Run"] for r in rows] == ["t0", "t1", "t2"] and all(r["Status"] == "finished" for r in rows)
-    text = md.read_text()
+    text = md.read_text(encoding="utf-8")
     assert text.startswith("# Experiments\n\nHand-written intro.")  # hand-written part kept
     md_rows = _md_rows(md)
     assert len(md_rows) == 3 and all(len(r) == len(TABLE_COLUMNS) for r in md_rows)
     assert md_rows[0][4] == "none (this is the baseline)"
     assert "augment.mask_x: — → 6" in md_rows[1][4] and "train.lr" not in md_rows[1][4]
     assert md_rows[2][4] == "train.lr: 0.01 → 0.003"
-    with open(csv_path) as f:
+    with open(csv_path, encoding="utf-8") as f:
         logged = list(csv.DictReader(f))
     assert len(logged) == 3
     # every number in the row comes from the run's own files
-    metrics = json.loads((tuning_dir / "runs" / "t1" / "metrics_val.json").read_text())
+    metrics = json.loads((tuning_dir / "runs" / "t1" / "metrics_val.json").read_text(encoding="utf-8"))
     assert float(logged[1]["Val accuracy"]) == pytest.approx(metrics["per_image"]["accuracy"], abs=5e-4)
     assert logged[1]["Epochs run (best)"].startswith("2 (")
     for run in ("t0", "t1", "t2"):
