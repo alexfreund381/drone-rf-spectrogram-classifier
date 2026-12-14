@@ -1368,6 +1368,7 @@ def s18_demo(c: Ctx, title: str):
          ("GitHub Release models-v1, via python -m drone_rf.cli download-models", {})]],
         16, BODY, spacing=6)
     add_text(s, X0, 4.7, CW, 1.0, "Questions?", 44, INK, bold=True)
+    add_text(s, X0, 6.35, CW, 0.5, "github.com/alexfreund381/drone-rf-spectrogram-classifier", 16, MUTED)
     return s, "docs/presentation/LIVE_DEMO.md · backup: notebooks/results_walkthrough.ipynb"
 
 
