@@ -1173,6 +1173,29 @@ def s12a_tuning(c: Ctx, title: str):
     return s, "VALIDATION ONLY · docs/RESULTS.md Table 5"
 
 
+def s12b_tuning_runs(c: Ctx, title: str):
+    s = _new_slide(c.prs, "Table", title)
+    right = val_pill(s, X0, Y0 - 0.05)
+    add_text(s, right + 0.2, Y0 - 0.08, 9, 0.35, "scratch CNN · all noise levels · 6 epochs per run", 13, MUTED)
+    rows = [["Run", "Tactic", "What changed", "Val. accuracy", "Val. macro-F1"],
+            ["T0", "baseline", "nothing: learning rate 0.001, weight decay 0.0001, batch 32", "0.949", "0.940"],
+            ["T1", "random crop", "each image shifted by up to 8 pixels in each direction", "0.941", "0.932"],
+            ["T2", "masking (time)", "two bands up to 24 pixels wide blanked along the x-axis", "0.924", "0.907"],
+            ["T3", "masking (frequency)", "the same along the y-axis", "0.939", "0.927"],
+            ["T4", "crop + both maskings", "T1, T2 and T3 together", "0.914", "0.893"],
+            ["T5", "learning rate lower", "0.001 → 0.0003", "0.919", "0.899"],
+            ["T6", "learning rate higher", "0.001 → 0.003", "0.911", "0.888"],
+            ["T7", "weight decay", "0.0001 → 0.01 (×100)", "0.946", "0.937"],
+            ["T8", "batch size", "32 → 64", "0.917", "0.904"]]
+    add_table(s, X0, Y0 + 0.4, CW, rows, [0.7, 2.6, 5.9, 1.45, 1.48], row_h=0.4, size=14,
+              aligns=["l", "l", "l", "r", "r"], tints={1: OK_TINT, 8: PANEL}, bold_rows=(1,))
+    add_text(s, X0, Y0 + 0.4 + 0.4 * 10 + 0.15, CW, 0.7, [
+        [("No change beat the baseline (0.940). ", {"bold": True, "color": INK}),
+         ("The closest was weight decay (0.937), within noise, so the final models kept the baseline settings. "
+          "No flips: a flipped spectrogram is not a real recording.", {})]], 15, BODY)
+    return s, "VALIDATION ONLY · docs/RESULTS.md Table 5"
+
+
 def s13_results(c: Ctx, title: str):
     s = _new_slide(c.prs, "Table", title)
     right = val_pill(s, X0, Y0)
@@ -1387,7 +1410,7 @@ SLIDES = [
     SlideSpec("4", 1, s04_copies), SlideSpec("5", 1, s05_labels),
     SlideSpec("6", 2, s06_split), SlideSpec("7", 2, s07_baseline), SlideSpec("8", 2, s08_confound),
     SlideSpec("9", 3, s09_cnn), SlideSpec("10", 3, s10_scratch), SlideSpec("11", 3, s11_resnet),
-    SlideSpec("12", 3, s12_training), SlideSpec("12a", 3, s12a_tuning),
+    SlideSpec("12", 3, s12_training), SlideSpec("12a", 3, s12a_tuning), SlideSpec("12b", 3, s12b_tuning_runs),
     SlideSpec("13", 4, s13_results),
     SlideSpec("14", 4, s14_confusion, "ResNet18 has fewer false alarms and fewer missed drones than the scratch CNN"),
     SlideSpec("15", 4, s15_snr, "Both networks are nearly perfect down to about −20 dB; at −30 and −28 dB "
@@ -1397,7 +1420,7 @@ SLIDES = [
 ]
 
 EXPECTED_LAYOUTS = ["Title Slide", "Diagram", "Table", "Diagram", "Table", "Diagram", "Figure", "Diagram",
-                    "Diagram", "Diagram", "Diagram", "Two Figures", "Two Columns", "Table", "Two Figures",
+                    "Diagram", "Diagram", "Diagram", "Two Figures", "Two Columns", "Table", "Table", "Two Figures",
                     "Two Figures", "Two Figures", "Two Columns", "Title Only", "Closing"]
 
 

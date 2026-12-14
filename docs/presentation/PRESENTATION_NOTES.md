@@ -3,7 +3,7 @@
 Slide-by-slide source material. Format and rules are in
 [../DOCUMENTATION_GUIDE.md](../DOCUMENTATION_GUIDE.md) §4. Build the deck from this file.
 
-**The deck:** [drone_rf_deck.pptx](drone_rf_deck.pptx) (20 slides, PowerPoint) is built from this file
+**The deck:** [drone_rf_deck.pptx](drone_rf_deck.pptx) (21 slides, PowerPoint) is built from this file
 by `python -m drone_rf.cli deck`: slide titles and speaker notes are read from the blocks below, and
 every number on a slide must also appear here (`tests/test_deck.py`). After changing this file,
 rebuild the deck and commit both. How it works: [../technical/presentation_deck.md](../technical/presentation_deck.md).
@@ -353,6 +353,49 @@ augmentation never helps. A full 10-epoch run of the closest change was not made
 ---
 
 ## Section 4 — Results, limits, demo
+
+## Slide 12b: None of the eight tuning changes beat the baseline
+
+**The one thing the audience should remember:** We tried six tactics in eight runs, one change at a time
+against the same baseline, and kept the baseline settings because nothing beat them.
+
+**On the slide:** every tuning run (scratch CNN, all noise levels, 6 epochs each, validation data):
+
+| Run | Tactic | What changed | Validation accuracy | Validation macro-F1 |
+|---|---|---|---|---|
+| T0 | baseline | nothing: learning rate 0.001, weight decay 0.0001, batch 32, no augmentation | 0.949 | 0.940 |
+| T1 | random crop | each image shifted by up to 8 pixels in each direction | 0.941 | 0.932 |
+| T2 | masking (time) | two bands up to 24 pixels wide blanked along the x-axis | 0.924 | 0.907 |
+| T3 | masking (frequency) | the same along the y-axis | 0.939 | 0.927 |
+| T4 | crop + both maskings | T1, T2 and T3 together | 0.914 | 0.893 |
+| T5 | learning rate lower | 0.001 → 0.0003 | 0.919 | 0.899 |
+| T6 | learning rate higher | 0.001 → 0.003 | 0.911 | 0.888 |
+| T7 | weight decay | 0.0001 → 0.01 (×100) | 0.946 | 0.937 |
+| T8 | batch size | 32 → 64 | 0.917 | 0.904 |
+
+**Say:** Here is every tuning run. T0 is the baseline, and each other run changes exactly one thing.
+Three are data augmentations: shifting the image slightly, and blanking out narrow bands along each image
+axis, which hides a short stretch of time or a band of frequencies. T4 combines all three. The other runs
+change training settings: a lower and a higher learning rate, a hundred times stronger weight decay, and a
+bigger batch. None of them beat the baseline's macro-F1 of 0.940; the closest was weight decay at 0.937,
+which is within noise. So the final models kept the baseline settings. Six epochs is a quick screening
+budget with one run each, so this shows these changes did not help here, not that augmentation can never
+help.
+
+**Terms:** tactic = one kind of change we tested. Random crop = shifting the image by a few pixels so the
+model does not rely on exact positions. Masking = blanking a narrow band of the image; along one axis it hides
+a stretch of time, along the other a band of frequencies (the dataset does not say which axis is which, so the
+code calls them x and y). Learning rate = how big each weight-update step is. Weight decay = a penalty that
+keeps weights small, to reduce overfitting. Batch size = how many images go into each update. Validation
+accuracy and macro-F1 = scores on the validation set; macro-F1 weighs both classes equally.
+
+**Likely question:** Why did augmentation not help? → Masking can blank out the very burst that makes an
+image a drone, while the label still says drone, and the 6-epoch budget is short. In practice it mostly
+turned missed drones into false alarms: drone recall rose but the false-positive rate went from 0.110 to
+0.163–0.273.
+
+**Evidence:** VALIDATION ONLY, Colab GPU 2026-12-03, `artifacts/results/tuning_log.csv`, `docs/RESULTS.md`
+Table 5
 
 ## Slide 13: With noisy training data, the pretrained ResNet18 beats the scratch CNN, and both beat a brightness rule
 

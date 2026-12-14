@@ -17,12 +17,12 @@ from `docs/presentation/PRESENTATION_NOTES.md`, and figures come from `artifacts
 |---|---|---|
 | Input | Presentation notes (Markdown, one `## Slide <n>: <title>` block per slide) | `docs/presentation/PRESENTATION_NOTES.md` |
 | Input | Figures made by `figures` and `error-gallery` | `artifacts/figures/val_all_snr_colab/snr_accuracy_val.png` |
-| Output | 16:9 PowerPoint deck, 20 slides, about 0.5 MB | `docs/presentation/drone_rf_deck.pptx` |
+| Output | 16:9 PowerPoint deck, 21 slides, about 0.5 MB | `docs/presentation/drone_rf_deck.pptx` |
 
 ## How it works
 
 1. **Read the notes file.** `parse_notes` splits it into slide blocks keyed by slide number (`1` … `18`,
-   including `12a` and `17a`). Inside a block, each paragraph that starts with a bold label becomes a field
+   including `12a`, `12b` and `17a`). Inside a block, each paragraph that starts with a bold label becomes a field
    (`remember`, `say`, `question`, `evidence`, `on_slide`, `visual`, `backup`), and `*Handoff:*` becomes
    the handoff sentence.
 2. **Make the theme and master** ("Lecture Light", the look the team picked on 2026-12-12). The colour
@@ -117,7 +117,7 @@ closely but not exactly.
 `tests/test_deck.py` builds the deck from the committed notes file and figures into a temporary
 folder, then checks:
 
-- there are 20 slides, in the same order as the notes file's slide blocks;
+- there are 21 slides, in the same order as the notes file's slide blocks;
 - the master has the nine named layouts and each slide uses the expected one;
 - the slide is 16:9 and the theme uses Calibri;
 - every slide has speaker notes; where the notes file has Say text, the notes start with it verbatim;

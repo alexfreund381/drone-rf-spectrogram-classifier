@@ -48,7 +48,7 @@ def _slide_texts(slide):
 
 
 def test_slide_count_matches_the_notes_file(deck, notes_text):
-    assert len(deck.slides) == len(SLIDES) == 20
+    assert len(deck.slides) == len(SLIDES) == 21
     assert [s.key for s in SLIDES] == list(parse_notes(notes_text))
 
 
