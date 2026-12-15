@@ -888,10 +888,12 @@ terminal's 256-colour palette offers. The contrast of that small copy is stretch
 bursts are visible from the back of the room. None of this reaches the network: the model reads the
 original PNG resized to 224 × 224 grayscale, exactly as in the plain demo and the test evaluation;
 the caption under the picture says this with the real numbers. Terminals that can draw real images
-(Ghostty, kitty, iTerm2, WezTerm) get the original 640 × 640 PNG unchanged instead of the `▀` preview,
-and `--open` opens the original in the normal image viewer next to the terminal. `--step`
-makes the program wait for Enter, so the presenter can show the picture, ask the audience, and then
-reveal the answer.
+(Ghostty, kitty, Rex, iTerm2, WezTerm) get the original 640 × 640 PNG unchanged instead of the `▀`
+preview. The program guesses the terminal from environment variables; `--graphics kitty`, `--graphics
+iterm` or `--graphics blocks` sets the choice by hand when the guess is wrong. `--open` opens the
+original in the normal image viewer next to the terminal. `--step` makes the program wait for Enter,
+so the presenter can show the picture, ask the audience, and then reveal the answer. With `--step`
+each image gets its own cleared screen, sized so that everything fits without scrolling.
 
 **In our project:** `src/drone_rf/demo_view.py`; how to run it in
 `docs/presentation/LIVE_DEMO.md`. Without `--show` the demo prints exactly what it did before.

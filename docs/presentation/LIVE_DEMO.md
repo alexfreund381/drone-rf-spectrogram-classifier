@@ -86,7 +86,14 @@ The same model, images and answers, shown one screen per image: the spectrogram 
 terminal in grey, then the file name and its true class, then (after Enter) the model's answer in
 green (`correct`) or red (`WRONG`) and a yellow drone-score bar. With `--step` the program waits for
 Enter before each image, before each answer and before the summary, so you can talk over the picture
-first. Leave out `--step` to run straight through. Press Ctrl+C to stop at any time.
+first. **Use `--step` for the talk** (`demo --show --step`): only with it does each image get its own
+screen. Without `--step` the program prints all images straight through, one under the other, and the
+terminal scrolls down to the last one. Press Ctrl+C to stop at any time.
+
+Each image screen is sized to the window height: the picture shrinks so the title, picture, caption,
+file name, verdict and score bar all fit, and every image starts at the top of a cleared screen. The
+summary gets its own screen too. Size the window *before* you start; the view reads the size when it
+starts.
 
 **Which picture you get depends on the terminal.** The model never sees any of these pictures: it reads
 the 640 × 640 PNG and resizes it to 224 × 224 grayscale. Under each picture the view says which one is
@@ -94,27 +101,45 @@ shown:
 
 | Terminal | Picture | Caption under it |
 |---|---|---|
-| Ghostty, kitty (kitty graphics protocol); iTerm2, WezTerm (iTerm2 inline images) | The original PNG, drawn at full quality inside the terminal | "The original 640 x 640 PNG, unchanged. The model sees it resized to 224 x 224 grayscale." |
+| Ghostty, kitty, Rex (kitty graphics protocol); iTerm2, WezTerm (iTerm2 inline images) | The original PNG, drawn at full quality inside the terminal | "The original 640 x 640 PNG, unchanged. The model sees it resized to 224 x 224 grayscale." |
 | macOS Terminal.app, Windows Terminal, anything inside tmux | A small grey preview made of `▀` characters, contrast stretched | "Terminal preview: about 50 x 50 pixels, contrast stretched. The model sees the 640 x 640 original, resized to 224 x 224 grayscale." (the preview size depends on the window) |
 
 Extra options:
 - `--open` also opens each original PNG in the system image viewer (Preview on macOS) when its screen
   comes up, so you can put the real spectrogram next to the terminal. Each image opens a new
   window or tab. Close them after the demo.
-- `--blocks` forces the `▀` preview even in Ghostty, kitty, iTerm2 or WezTerm. Use it if the inline
-  image does not show or is drawn in the wrong place.
+- `--graphics {auto,kitty,iterm,blocks}` chooses the picture yourself, so you never need to set
+  environment variables. `auto` (the default) guesses from the terminal. `kitty` sends the kitty
+  image escape (Ghostty, kitty, Rex), `iterm` sends the iTerm2 one (iTerm2, WezTerm), and `blocks`
+  draws the `▀` preview, which works in every terminal. Use `--graphics blocks` if the inline image
+  does not show or is drawn in the wrong place.
+- `--blocks` is the older spelling of `--graphics blocks` and still works.
 
-**Rehearse in the exact terminal you will present from** (Ghostty, iTerm2 or Terminal.app). The
-inline-image path was only tested here by checking the escape codes it prints, not in a real Ghostty
-or iTerm2 window. If the picture is missing or garbled, rerun with `--blocks`.
+**Rex.** Rex reports itself as `TERM_PROGRAM=rex` (check with `echo $TERM_PROGRAM $TERM`, which
+prints `rex xterm-256color`). Older versions of the view did not know that name and fell back to
+the `▀` preview; it is now detected as a kitty-graphics terminal, like Ghostty. If it still picks
+the preview, run `python -m drone_rf.cli demo --show --step --graphics kitty`. On 2026-12-15 Rex on
+the development server kept the right number of empty rows for the image and put the caption right
+below it, and a 24-row window showed each whole image screen without scrolling. Only the text
+screen could be checked there; how the picture looks on the Mac is UNKNOWN until you rehearse. One
+earlier run (with `TERM_PROGRAM=ghostty` set by hand, no `--step`) showed a blocky picture first
+and then the sharp one. The code never prints the `▀` preview when an inline image is used, so the
+blocky picture was most likely an earlier run still on screen, or the terminal showing a low-quality
+copy while the image loads. With `--step` every image screen starts cleared; if the blocky copy
+still shows up briefly, that comes from the terminal, not the program.
+
+**Rehearse in the exact terminal you will present from** (Rex, Ghostty, iTerm2 or Terminal.app). The
+inline-image path was only tested here by checking the escape codes it prints and the screen rows
+Rex reserves, not by looking at a real Ghostty, Rex or iTerm2 window. If the picture is missing or
+garbled, rerun with `--graphics blocks`.
 
 Tested on the development server on 2026-12-15 (CPU) on the three release images: 3 of 3 correct,
 same scores as the plain output above. Not yet tried in macOS Terminal.app, Ghostty or iTerm2; rehearse it once in yours.
 
 Rehearsal notes for the view:
 - Make the terminal window at least about 80 columns wide and 40 rows tall *after* zooming the font;
-  the picture fits itself to the window when each image is shown. If the window is small the picture
-  gets smaller, not cut off.
+  the picture fits itself to the window size read when the demo starts. If the window is small the
+  picture gets smaller, not cut off.
 - Terminal.app: Settings → Profiles → choose a **dark** profile (e.g. "Pro") for this view; the grey
   picture and the coloured verdict read better on a dark background. Use dark text on light for slides
   and the plain demo if you prefer.
@@ -176,8 +201,9 @@ model something it has already seen.
 - [ ] Setup done, `download-models` printed `sha256 ok` five times.
 - [ ] `python -m drone_rf.cli demo` printed three `correct` lines; time it.
 - [ ] `python -m drone_rf.cli demo --show --step` in the exact terminal, window and font size you will
-  present with: the picture fits, the verdict is green, Enter advances. If the picture misbehaves, add
-  `--blocks`.
+  present with: the picture fits, the verdict is green, Enter advances, the screen does not scroll.
+  If the picture misbehaves, add `--graphics blocks`; if Rex shows the `▀` preview, add
+  `--graphics kitty`.
 - [ ] Turn Wi-Fi **off** and run the demo again. It should work offline: `demo` downloads nothing,
   and the ResNet18 is rebuilt from the checkpoint file, not from the internet (`load_checkpoint`).
 - [ ] Terminal font large enough to read from the back (zoom to about 20 pt), dark text on light

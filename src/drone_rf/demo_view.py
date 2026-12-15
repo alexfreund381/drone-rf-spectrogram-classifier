@@ -36,6 +36,10 @@ MARGIN = "  "
 MAX_IMAGE_WIDTH = 80
 MIN_IMAGE_WIDTH = 40
 VIEW_BAR_WIDTH = 40
+GRAPHICS_CHOICES = ("auto", "kitty", "iterm", "blocks")
+# Lines one image screen needs besides the picture: blank + title + blank, 2 caption lines, blank, file name,
+# file-name truth, blank, the "ask the model" prompt, the 4-line answer, blank, and the next prompt's line.
+TEXT_LINES = 16
 
 
 def use_color(stream=None) -> bool:
@@ -50,32 +54,38 @@ def image_width(columns: int | None = None) -> int:
     return max(20, min(MAX_IMAGE_WIDTH, columns - 2 * len(MARGIN)))
 
 
-def graphics_protocol(env: dict | None = None) -> str | None:
-    """Which full-quality inline image escape the terminal understands: "kitty", "iterm", or None (use half blocks).
+def graphics_protocol(env: dict | None = None, choice: str = "auto") -> str | None:
+    """Which full-quality inline image escape to send: "kitty", "iterm", or None (use half blocks).
 
-    Ghostty and kitty speak the kitty graphics protocol; iTerm2 and WezTerm speak the iTerm2 one. Terminal.app,
-    Windows Terminal and anything inside tmux/screen get the half-block picture, which works everywhere.
+    ``choice`` is the ``--graphics`` flag: "kitty" or "iterm" forces that escape, "blocks" forces half blocks,
+    and "auto" reads the environment. Ghostty, kitty and Rex speak the kitty graphics protocol; iTerm2 and
+    WezTerm speak the iTerm2 one. Terminal.app, Windows Terminal and anything inside tmux/screen get the
+    half-block picture, which works everywhere.
     """
+    if choice not in GRAPHICS_CHOICES:
+        raise ValueError(f"graphics must be one of {', '.join(GRAPHICS_CHOICES)}, not {choice!r}")
+    if choice != "auto":
+        return None if choice == "blocks" else choice
     env = os.environ if env is None else env
     if env.get("TMUX") or env.get("STY"):
         return None
-    program, term = env.get("TERM_PROGRAM", ""), env.get("TERM", "")
-    if program in ("iTerm.app", "WezTerm"):
+    program, term = env.get("TERM_PROGRAM", "").lower(), env.get("TERM", "").lower()
+    if program in ("iterm.app", "wezterm"):
         return "iterm"
-    if program == "ghostty" or "kitty" in term or "ghostty" in term:
+    if program in ("ghostty", "rex") or any(name in term for name in ("kitty", "ghostty", "rex")):
         return "kitty"
     return None
 
 
-def fit_cells(aspect: float, width: int, max_rows: int | None) -> tuple[int, int]:
+def fit_cells(aspect: float, width: int, max_rows: int | None, min_width: int = MIN_IMAGE_WIDTH) -> tuple[int, int]:
     """(columns, rows) of character cells for a picture of height/width ``aspect``; a cell is about 1 wide, 2 tall.
 
-    If the picture is too tall for ``max_rows`` it is drawn narrower, down to ``MIN_IMAGE_WIDTH`` cells; only
+    If the picture is too tall for ``max_rows`` it is drawn narrower, down to ``min_width`` cells; only
     below that is it squashed vertically (never cut).
     """
     rows = max(1, round(width * aspect / 2))
     if max_rows and rows > max_rows:
-        width = max(min(width, MIN_IMAGE_WIDTH), round(max_rows * 2 / aspect))
+        width = max(min(width, min_width), round(max_rows * 2 / aspect))
         rows = max(1, min(max_rows, round(width * aspect / 2)))
     return width, rows
 
@@ -205,6 +215,7 @@ def run_demo_view(
     step: bool = False,
     open_images: bool = False,
     blocks: bool = False,
+    graphics: str = "auto",
     opener: Callable[[Path], str | None] = open_original,
     echo: Callable[[str], None] = print,
     wait: Callable[[str], object] = input,
@@ -215,8 +226,10 @@ def run_demo_view(
     """Classify ``images`` one screen at a time. With ``step``, wait for Enter before each picture and each answer.
 
     With ``open_images``, each original PNG is also opened in the system image viewer when its screen comes up.
-    In Ghostty, kitty, iTerm2 or WezTerm the original PNG is drawn inline at full quality (``graphics_protocol``);
-    ``blocks`` forces the half-block picture instead, in case the inline image misbehaves.
+    In Ghostty, kitty, Rex, iTerm2 or WezTerm the original PNG is drawn inline at full quality
+    (``graphics_protocol``); ``graphics`` overrides the choice and ``blocks`` is the same as ``graphics="blocks"``.
+    With an inline image the half-block picture is never printed. Each image screen is sized to fit the window
+    height (``TEXT_LINES`` plus the picture), so with ``step`` nothing scrolls.
     """
     from .infer import predict_loaded
     from .train import load_checkpoint
@@ -225,19 +238,20 @@ def run_demo_view(
     s = _Style(color)
     size = shutil.get_terminal_size((100, 40))
     width = image_width(columns or size.columns)
-    max_rows = max(8, (lines or size.lines) - 18)  # leave room for the text around the picture
-    protocol = None if blocks or not color else graphics_protocol()
+    # leave room for the text around the picture, so one image screen fits the window without scrolling
+    max_rows = max(4, (lines or size.lines) - TEXT_LINES - int(open_images))
+    protocol = None if not color else graphics_protocol(choice="blocks" if blocks else graphics)
 
-    def clear() -> None:
-        if color:
-            echo((KITTY_DELETE_ALL if protocol == "kitty" else "") + CLEAR)
+    def clear() -> str:
+        """Escape that removes inline images and clears the screen; printed in front of the next line, so the
+        clear itself adds no blank line."""
+        return (KITTY_DELETE_ALL if protocol == "kitty" else "") + CLEAR if color else ""
 
     def pause(what: str) -> None:
         if step:
             wait(f"{MARGIN}{s(f'[Enter] {what}', DIM)} ")
 
-    clear()
-    echo(f"\n{MARGIN}{s('Drone RF or background?', BOLD)}   live demo\n")
+    echo(f"{clear()}\n{MARGIN}{s('Drone RF or background?', BOLD)}   live demo\n")
     echo(f"{MARGIN}Loading the model ...")
     t0 = time.perf_counter()
     model, ckpt = load_checkpoint(checkpoint)
@@ -248,16 +262,16 @@ def run_demo_view(
     results = []
     for i, image in enumerate(images, 1):
         pause("show the next spectrogram")
-        if step:
-            clear()
         name = Path(image).name
         truth, snr = truth_from_name(name)
-        echo(f"\n{MARGIN}{s(f'Image {i} of {len(images)}', BOLD)}   {s(shown_model, DIM)}\n")
+        top = clear() if step else ""
+        echo(f"{top}\n{MARGIN}{s(f'Image {i} of {len(images)}', BOLD)}   {s(shown_model, DIM)}\n")
         model_size = int(ckpt["config"]["data"]["size"])
         if protocol:
             with Image.open(image) as im:
                 w, h = im.size
-            cols, rows = fit_cells(h / w, width, max_rows)
+            cols, rows = fit_cells(h / w, width, max_rows, min_width=1)  # keep the shape: never squash the PNG
+            # the terminal leaves the cursor on the picture's last row, so the newline puts the caption right below
             echo(MARGIN + inline_image(image, cols, rows, protocol))
             caption = [f"The original {w} x {h} PNG, unchanged.",
                        f"The model sees it resized to {model_size} x {model_size} grayscale."]
@@ -280,12 +294,10 @@ def run_demo_view(
         results.append(result)
 
     pause("summary")
-    if step:
-        clear()
     known = [r for r in results if truth_from_name(r["image"])[0] is not None]
     right = sum(r["prediction"] == truth_from_name(r["image"])[0] for r in known)
     tally = s(f"{right} of {len(known)}", BOLD, GREEN if right == len(known) else RED)
-    echo(f"\n{MARGIN}{s('Summary', BOLD)}\n")
+    echo(f"{clear() if step else ''}\n{MARGIN}{s('Summary', BOLD)}\n")
     echo(f"{MARGIN}{len(results)} image(s); {tally} match the class in the file name.\n")
     echo(f"{MARGIN}Model: {shown_model} from {Path(checkpoint).name}")
     commit = str(ckpt.get("git_commit", "unknown"))[:7]

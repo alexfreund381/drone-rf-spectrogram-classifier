@@ -180,9 +180,12 @@ def test_default_demo_output_has_no_escape_codes(tmp_path, fixture_dir, capsys):
     assert "\x1b" not in out and out.isascii()
 
 
-def test_demo_view_steps_and_falls_back_to_plain_text(tmp_path, fixture_dir, capsys):
+def test_demo_view_steps_and_falls_back_to_plain_text(tmp_path, fixture_dir, capsys, monkeypatch):
     """SYNTHETIC checkpoint: checks the screen layout and the Enter pauses, not any result."""
     from drone_rf.demo_view import run_demo_view
+
+    monkeypatch.setenv("TERM_PROGRAM", "Apple_Terminal")  # a terminal without inline images
+    monkeypatch.setenv("TERM", "xterm-256color")
 
     ckpt = _synthetic_checkpoint(tmp_path)
     images = sorted((fixture_dir / "images").glob("*.png"))[:2]
@@ -194,7 +197,7 @@ def test_demo_view_steps_and_falls_back_to_plain_text(tmp_path, fixture_dir, cap
     plain: list[str] = []
     run_demo_view(ckpt, images, echo=plain.append, wait=waits.append, color=False, columns=70, lines=40)
     assert len(waits) == 5  # no pauses without step
-    assert "Terminal preview: about 44 x 44 pixels" in "\n".join(plain)  # 40 lines leave 22 rows; square fixture
+    assert "Terminal preview: about 48 x 48 pixels" in "\n".join(plain)  # 40 lines leave 24 rows; square fixture
     assert "the 48 x 48 original, resized to 48 x 48 grayscale" in "\n".join(plain)
     opened: list[Path] = []
     run_demo_view(ckpt, images, open_images=True, opener=lambda p: opened.append(p), echo=plain.append, color=False)
@@ -255,3 +258,72 @@ def test_demo_view_uses_inline_images_only_when_allowed(tmp_path, fixture_dir, m
     out.clear()
     run_demo_view(ckpt, images, echo=out.append, color=False, columns=70, lines=40)
     assert "\x1b" not in "\n".join(out)  # no colour means no image escapes either
+
+
+def test_graphics_detection_covers_rex_and_the_override_flag():
+    from drone_rf.demo_view import graphics_protocol
+
+    assert graphics_protocol({"TERM_PROGRAM": "rex", "TERM": "xterm-256color"}) == "kitty"  # Rex on the presenter's Mac
+    assert graphics_protocol({"TERM_PROGRAM": "Rex", "TERM": "xterm-256color"}) == "kitty"  # case does not matter
+    assert graphics_protocol({"TERM": "xterm-rex"}) == "kitty"
+    assert graphics_protocol({"TERM_PROGRAM": "GHOSTTY"}) == "kitty"
+    env = {"TERM_PROGRAM": "Apple_Terminal", "TERM": "xterm-256color"}
+    assert graphics_protocol(env, "auto") is None
+    assert graphics_protocol(env, "kitty") == "kitty" and graphics_protocol(env, "iterm") == "iterm"
+    assert graphics_protocol({"TERM_PROGRAM": "rex"}, "blocks") is None
+    with pytest.raises(ValueError):
+        graphics_protocol(env, "sixel")
+
+
+def _screens(events: list[tuple[str, str]]) -> list[int]:
+    """Terminal rows each screen of the view uses (a screen starts at a clear), counting an inline image as the
+    rows it asks for and each Enter prompt as one row; the last prompt is the row the cursor waits on."""
+    import re
+
+    from drone_rf.demo_view import CLEAR
+
+    screens: list[int] = []
+    for kind, text in events:
+        if kind == "echo" and CLEAR in text:
+            screens.append(0)
+            text = text.split(CLEAR, 1)[1]
+        if kind == "wait":
+            screens[-1] += 1
+            continue
+        image = re.search(r"\x1b_G[^;]*r=(\d+)", text) or re.search(r"\x1b\]1337;File=[^:]*height=(\d+)", text)
+        text = re.sub(r"\x1b_G[^\x1b]*\x1b\\\\|\x1b\]1337;[^\x07]*\x07", "", text)
+        screens[-1] += text.count("\n") + 1 + (int(image.group(1)) - 1 if image else 0)
+    return screens
+
+
+@pytest.mark.parametrize("graphics", ["blocks", "kitty", "iterm"])
+@pytest.mark.parametrize("lines", [24, 30, 50])
+def test_each_image_screen_fits_the_window_height(tmp_path, fixture_dir, graphics, lines):
+    """SYNTHETIC checkpoint: checks the layout only. With --step every screen fits, so the terminal never scrolls."""
+    from drone_rf.demo_view import CLEAR, run_demo_view
+
+    ckpt = _synthetic_checkpoint(tmp_path)
+    images = sorted((fixture_dir / "images").glob("*.png"))[:2]
+    events: list[tuple[str, str]] = []
+    run_demo_view(ckpt, images, step=True, graphics=graphics, color=True, columns=100, lines=lines,
+                  echo=lambda t: events.append(("echo", t)), wait=lambda t: events.append(("wait", t)))
+    text = "\n".join(t for _, t in events)
+    assert text.count(CLEAR) == 4  # start, image 1, image 2, summary
+    assert ("\u2580" in text) == (graphics == "blocks")  # an inline image never comes with the half-block picture
+    screens = _screens(events)
+    assert len(screens) == 4 and all(rows <= lines for rows in screens), screens
+    assert screens[1] >= lines - 2  # the picture grows to use the window, not just to fit it
+
+
+def test_cli_graphics_flag_reaches_the_view(tmp_path, fixture_dir, monkeypatch):
+    from drone_rf import demo_view
+
+    ckpt = _synthetic_checkpoint(tmp_path)
+    image = sorted((fixture_dir / "images").glob("*.png"))[0]
+    seen: list[tuple] = []
+    monkeypatch.setattr(demo_view, "run_demo_view", lambda *a, **k: seen.append((k["graphics"], k["blocks"])))
+    assert main(["demo", "--graphics", "kitty", "--checkpoint", str(ckpt), "--images", str(image)]) == 0
+    assert main(["demo", "--show", "--blocks", "--checkpoint", str(ckpt), "--images", str(image)]) == 0
+    assert seen == [("kitty", False), ("auto", True)]
+    with pytest.raises(SystemExit):
+        main(["demo", "--graphics", "sixel"])
