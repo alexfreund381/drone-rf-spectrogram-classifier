@@ -162,7 +162,7 @@ def test_render_image_has_the_requested_rows_and_columns(tmp_path):
     assert all(r.count(UPPER_HALF) == 60 and r.endswith("\x1b[0m") for r in rows)
     assert "\x1b[38;5;232m" in rows[0] and "\x1b[48;5;255m" in rows[-1]  # dark top, bright bottom, grayscale ramp
     short = render_image(img, 60, max_rows=8, color=True)
-    assert len(short) == 8 and short[0].count(UPPER_HALF) == 40  # narrower to fit, then squashed; never cut
+    assert len(short) == 8 and short[0].count(UPPER_HALF) == 32  # narrower to fit the rows; never cut
     square = tmp_path / "square.png"
     Image.linear_gradient("L").resize((64, 64)).save(square)
     assert [r.count(UPPER_HALF) for r in render_image(square, 80, max_rows=24)] == [48] * 24  # shape kept
@@ -197,7 +197,7 @@ def test_demo_view_steps_and_falls_back_to_plain_text(tmp_path, fixture_dir, cap
     plain: list[str] = []
     run_demo_view(ckpt, images, echo=plain.append, wait=waits.append, color=False, columns=70, lines=40)
     assert len(waits) == 5  # no pauses without step
-    assert "Terminal preview: about 48 x 48 pixels" in "\n".join(plain)  # 40 lines leave 24 rows; square fixture
+    assert "Terminal preview: about 40 x 40 pixels" in "\n".join(plain)  # half of 40 lines is 20 rows; square fixture
     assert "the 48 x 48 original, resized to 48 x 48 grayscale" in "\n".join(plain)
     opened: list[Path] = []
     run_demo_view(ckpt, images, open_images=True, opener=lambda p: opened.append(p), echo=plain.append, color=False)
@@ -312,7 +312,7 @@ def test_each_image_screen_fits_the_window_height(tmp_path, fixture_dir, graphic
     assert ("\u2580" in text) == (graphics == "blocks")  # an inline image never comes with the half-block picture
     screens = _screens(events)
     assert len(screens) == 4 and all(rows <= lines for rows in screens), screens
-    assert screens[1] >= lines - 2  # the picture grows to use the window, not just to fit it
+    assert screens[1] <= lines // 2 + 16  # by default the picture takes at most about half the window
 
 
 def test_cli_graphics_flag_reaches_the_view(tmp_path, fixture_dir, monkeypatch):
@@ -327,3 +327,32 @@ def test_cli_graphics_flag_reaches_the_view(tmp_path, fixture_dir, monkeypatch):
     assert seen == [("kitty", False), ("auto", True)]
     with pytest.raises(SystemExit):
         main(["demo", "--graphics", "sixel"])
+
+
+def test_demo_view_image_width_and_half_height_default(tmp_path, fixture_dir, monkeypatch):
+    """SYNTHETIC checkpoint: checks picture sizing only (--image-width and the half-window default)."""
+    import re
+
+    from drone_rf.cli import build_parser
+    from drone_rf.demo_view import image_width, run_demo_view
+
+    assert image_width(120) == 80 and image_width(120, 30) == 30
+    assert image_width(120, 3) == 12 and image_width(40, 200) == 36  # floor of 12, never wider than the window
+    ckpt = _synthetic_checkpoint(tmp_path)
+    images = sorted((fixture_dir / "images").glob("*.png"))[:1]  # square PNGs
+    monkeypatch.setenv("TERM_PROGRAM", "ghostty")
+    monkeypatch.delenv("TMUX", raising=False)
+    monkeypatch.delenv("STY", raising=False)
+
+    def kitty_box(**kw):
+        out: list[str] = []
+        run_demo_view(ckpt, images, echo=out.append, color=True, columns=120, lines=60, **kw)
+        return re.search(r"c=(\d+),r=(\d+)", "\n".join(out)).groups()
+
+    assert kitty_box() == ("60", "30")  # default: at most half of the 60-line window
+    assert kitty_box(picture_width=30) == ("30", "15")
+    out: list[str] = []
+    run_demo_view(ckpt, images, blocks=True, picture_width=20, echo=out.append, color=True, columns=120, lines=60)
+    assert max(line.count("▀") for line in "\n".join(out).splitlines()) == 20
+    args = build_parser().parse_args(["demo", "--show", "--step", "--image-width", "30"])
+    assert args.image_width == 30

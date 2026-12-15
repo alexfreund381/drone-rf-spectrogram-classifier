@@ -114,6 +114,7 @@ Extra options:
   draws the `▀` preview, which works in every terminal. Use `--graphics blocks` if the inline image
   does not show or is drawn in the wrong place.
 - `--blocks` is the older spelling of `--graphics blocks` and still works.
+- `--image-width N` sets the picture width in character cells (at least 12). On a big screen with the terminal zoomed in, run `python -m drone_rf.cli demo --show --step --image-width 30`. Without it the picture takes at most about half the window height.
 
 **Rex.** Rex reports itself as `TERM_PROGRAM=rex` (check with `echo $TERM_PROGRAM $TERM`, which
 prints `rex xterm-256color`). Older versions of the view did not know that name and fell back to

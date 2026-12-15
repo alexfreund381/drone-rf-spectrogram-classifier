@@ -144,7 +144,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
 
         try:
             run_demo_view(args.checkpoint, images, step=args.step, open_images=args.open, blocks=args.blocks,
-                          graphics=args.graphics)
+                          graphics=args.graphics, picture_width=args.image_width)
         except (KeyboardInterrupt, EOFError):
             print()
             return 130
@@ -286,6 +286,9 @@ def register(sub: argparse._SubParsersAction) -> None:
                    help="with the view: how to draw the picture; auto reads TERM_PROGRAM/TERM (kitty: Ghostty, kitty, "
                         "Rex; iterm: iTerm2, WezTerm; blocks: half-block preview, works everywhere)")
     s.add_argument("--blocks", action="store_true", help="with the view: same as --graphics blocks")
+    s.add_argument("--image-width", type=int, default=None, metavar="N",
+                   help="with the view: picture width in character cells (at least 12); default: up to 80 cells "
+                        "and about half the window height")
     s.set_defaults(func=cmd_demo)
 
     s = sub.add_parser("model-summary", help="print layer shapes and parameter counts")

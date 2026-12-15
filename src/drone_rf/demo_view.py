@@ -34,7 +34,7 @@ GREEN, RED, YELLOW, GREY = "\x1b[38;5;34m", "\x1b[38;5;160m", "\x1b[38;5;214m", 
 CLEAR = "\x1b[2J\x1b[H"
 MARGIN = "  "
 MAX_IMAGE_WIDTH = 80
-MIN_IMAGE_WIDTH = 40
+MIN_IMAGE_WIDTH = 12  # floor for --image-width and for fitting a short window
 VIEW_BAR_WIDTH = 40
 GRAPHICS_CHOICES = ("auto", "kitty", "iterm", "blocks")
 # Lines one image screen needs besides the picture: blank + title + blank, 2 caption lines, blank, file name,
@@ -48,10 +48,16 @@ def use_color(stream=None) -> bool:
     return bool(getattr(stream, "isatty", lambda: False)()) and not os.environ.get("NO_COLOR")
 
 
-def image_width(columns: int | None = None) -> int:
-    """Picture width in character cells: the terminal width minus margins, between 20 and 80."""
+def image_width(columns: int | None = None, requested: int | None = None) -> int:
+    """Picture width in character cells: the terminal width minus margins, between 20 and 80.
+
+    ``requested`` (``demo --image-width``) replaces the 80-cell maximum and may go down to ``MIN_IMAGE_WIDTH``.
+    """
     columns = columns or shutil.get_terminal_size((100, 40)).columns
-    return max(20, min(MAX_IMAGE_WIDTH, columns - 2 * len(MARGIN)))
+    room = columns - 2 * len(MARGIN)
+    if requested:
+        return max(MIN_IMAGE_WIDTH, min(requested, room))
+    return max(20, min(MAX_IMAGE_WIDTH, room))
 
 
 def graphics_protocol(env: dict | None = None, choice: str = "auto") -> str | None:
@@ -222,6 +228,7 @@ def run_demo_view(
     color: bool | None = None,
     columns: int | None = None,
     lines: int | None = None,
+    picture_width: int | None = None,
 ) -> list[dict]:
     """Classify ``images`` one screen at a time. With ``step``, wait for Enter before each picture and each answer.
 
@@ -229,7 +236,9 @@ def run_demo_view(
     In Ghostty, kitty, Rex, iTerm2 or WezTerm the original PNG is drawn inline at full quality
     (``graphics_protocol``); ``graphics`` overrides the choice and ``blocks`` is the same as ``graphics="blocks"``.
     With an inline image the half-block picture is never printed. Each image screen is sized to fit the window
-    height (``TEXT_LINES`` plus the picture), so with ``step`` nothing scrolls.
+    height (``TEXT_LINES`` plus the picture), so with ``step`` nothing scrolls. By default the picture also takes
+    at most about half the window height, so a zoomed-in terminal keeps readable text; ``picture_width``
+    (``--image-width``) sets the width in cells yourself.
     """
     from .infer import predict_loaded
     from .train import load_checkpoint
@@ -237,9 +246,12 @@ def run_demo_view(
     color = use_color() if color is None else color
     s = _Style(color)
     size = shutil.get_terminal_size((100, 40))
-    width = image_width(columns or size.columns)
+    width = image_width(columns or size.columns, picture_width)
     # leave room for the text around the picture, so one image screen fits the window without scrolling
-    max_rows = max(4, (lines or size.lines) - TEXT_LINES - int(open_images))
+    window = lines or size.lines
+    max_rows = max(4, window - TEXT_LINES - int(open_images))
+    if not picture_width:  # default: the picture takes at most about half the window height
+        max_rows = min(max_rows, max(4, window // 2))
     protocol = None if not color else graphics_protocol(choice="blocks" if blocks else graphics)
 
     def clear() -> str:
