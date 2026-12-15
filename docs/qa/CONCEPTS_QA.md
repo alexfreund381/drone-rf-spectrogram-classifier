@@ -886,7 +886,10 @@ bottom half in the background colour, so one character shows two pixels, one abo
 image is shrunk to about 50–80 characters wide and each pixel gets one of the 24 shades of grey the
 terminal's 256-colour palette offers. The contrast of that small copy is stretched so the faint drone
 bursts are visible from the back of the room. None of this reaches the network: the model reads the
-original PNG at its own input size, exactly as in the plain demo and the test evaluation. `--step`
+original PNG resized to 224 × 224 grayscale, exactly as in the plain demo and the test evaluation;
+the caption under the picture says this with the real numbers. Terminals that can draw real images
+(Ghostty, kitty, iTerm2, WezTerm) get the original 640 × 640 PNG unchanged instead of the `▀` preview,
+and `--open` opens the original in the normal image viewer next to the terminal. `--step`
 makes the program wait for Enter, so the presenter can show the picture, ask the audience, and then
 reveal the answer.
 

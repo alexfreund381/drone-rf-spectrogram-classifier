@@ -78,6 +78,25 @@ bursts; this copy is for the audience only and the model still gets the original
 set, there are no escape codes: the image is drawn with ASCII shade characters and the bar is the plain
 `[###...]` bar.
 
+Under the picture a caption gives its real size and what the model receives ("Terminal preview: about
+50 x 50 pixels, contrast stretched. The model sees the 640 x 640 original, resized to 224 x 224
+grayscale."; the numbers are read from the file, the window and the checkpoint's `data.size`).
+
+**Inline images (added 2026-12-15).** In terminals that can draw real images the view sends the original
+PNG file unchanged instead of the `▀` preview, sized to the same cell box (`fit_cells`).
+`graphics_protocol` picks the escape from the environment: the kitty graphics protocol (PNG, `f=100`,
+base64 in 4096-byte chunks) when `TERM_PROGRAM` is `ghostty` or `TERM` contains `kitty`/`ghostty`;
+the iTerm2 inline-image escape (`ESC ] 1337 ; File=…`) when `TERM_PROGRAM` is `iTerm.app` or `WezTerm`;
+none inside tmux or screen, which do not pass the escapes on. Before clearing the screen in kitty mode
+the view deletes the previous image (`a=d`). The caption then reads "The original 640 x 640 PNG,
+unchanged. The model sees it resized to 224 x 224 grayscale." `--blocks` forces the `▀` preview.
+Tested only by checking the bytes sent (tests decode the base64 back to the PNG), not in a real Ghostty
+or iTerm2 window.
+
+**`--open`** also opens each original PNG in the system image viewer when its screen comes up (`open`
+on macOS, `os.startfile` on Windows, `xdg-open` on Linux). If no viewer can be started, the view prints
+one line saying so and carries on.
+
 ## How to run it
 
 ```
@@ -86,6 +105,8 @@ python -m drone_rf.cli demo
 python -m drone_rf.cli demo --checkpoint runs/models-v1/c1_scratch_cnn_all_snr.pt
 python -m drone_rf.cli demo --images <png file or folder>
 python -m drone_rf.cli demo --show --step     # presentation view, Enter to advance
+python -m drone_rf.cli demo --show --step --open     # also open each original PNG in the image viewer
+python -m drone_rf.cli demo --show --blocks   # never inline images, always the half-block preview
 ```
 
 Run on the development server on 2026-12-12 in a fresh folder: five `downloaded … sha256 ok` lines,
@@ -104,6 +125,7 @@ LIVE_DEMO.md).
 | True class shown from the file name | Hide it | The audience needs the answer to judge the model; the file name is never given to the network |
 | Presentation view is opt-in (`--show`) | Replace the default output | The plain output is what LIVE_DEMO.md and the rehearsals recorded; keeping it identical means nothing already tested changes on the day |
 | Half blocks in 256-colour grey | 24-bit colour; an image viewer window; a new library (e.g. `rich`) | Terminal.app shows 256 colours but not 24-bit; a separate window means switching apps in front of the class; Pillow is already a dependency, so no new install |
+| Inline original PNG where the terminal supports it, with `--blocks` as an escape hatch | Half blocks everywhere | The audience asked to see the real image; in Ghostty/iTerm2 the original is the honest picture. Terminal.app has no image protocol, so half blocks stay the fallback |
 | Contrast stretched in the terminal copy only | Show the raw greys | The raw images are mid-grey and the drone bursts barely show at 50 cells wide; the model input is unchanged, so no result depends on this |
 
 ## Failure modes and how they are handled

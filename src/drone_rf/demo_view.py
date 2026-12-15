@@ -12,8 +12,11 @@ the pixels, at its own input size; the terminal picture is a smaller copy for th
 
 from __future__ import annotations
 
+import base64
 import os
+import re
 import shutil
+import subprocess
 import sys
 import time
 from collections.abc import Callable
@@ -47,6 +50,56 @@ def image_width(columns: int | None = None) -> int:
     return max(20, min(MAX_IMAGE_WIDTH, columns - 2 * len(MARGIN)))
 
 
+def graphics_protocol(env: dict | None = None) -> str | None:
+    """Which full-quality inline image escape the terminal understands: "kitty", "iterm", or None (use half blocks).
+
+    Ghostty and kitty speak the kitty graphics protocol; iTerm2 and WezTerm speak the iTerm2 one. Terminal.app,
+    Windows Terminal and anything inside tmux/screen get the half-block picture, which works everywhere.
+    """
+    env = os.environ if env is None else env
+    if env.get("TMUX") or env.get("STY"):
+        return None
+    program, term = env.get("TERM_PROGRAM", ""), env.get("TERM", "")
+    if program in ("iTerm.app", "WezTerm"):
+        return "iterm"
+    if program == "ghostty" or "kitty" in term or "ghostty" in term:
+        return "kitty"
+    return None
+
+
+def fit_cells(aspect: float, width: int, max_rows: int | None) -> tuple[int, int]:
+    """(columns, rows) of character cells for a picture of height/width ``aspect``; a cell is about 1 wide, 2 tall.
+
+    If the picture is too tall for ``max_rows`` it is drawn narrower, down to ``MIN_IMAGE_WIDTH`` cells; only
+    below that is it squashed vertically (never cut).
+    """
+    rows = max(1, round(width * aspect / 2))
+    if max_rows and rows > max_rows:
+        width = max(min(width, MIN_IMAGE_WIDTH), round(max_rows * 2 / aspect))
+        rows = max(1, min(max_rows, round(width * aspect / 2)))
+    return width, rows
+
+
+def inline_image(path: str | Path, columns: int, rows: int, protocol: str) -> str:
+    """The original PNG file, unchanged, as one terminal escape that draws it in a ``columns`` x ``rows`` cell box."""
+    data = Path(path).read_bytes()
+    b64 = base64.b64encode(data).decode("ascii")
+    if protocol == "iterm":
+        return (f"\x1b]1337;File=inline=1;size={len(data)};width={columns};height={rows};"
+                f"preserveAspectRatio=1:{b64}\x07")
+    # kitty graphics protocol: PNG (f=100), transmit and show (a=T), no replies (q=2), sent in 4096-byte chunks
+    chunks = [b64[i:i + 4096] for i in range(0, len(b64), 4096)] or [""]
+    out = []
+    for i, chunk in enumerate(chunks):
+        more = int(i < len(chunks) - 1)
+        keys = f"f=100,a=T,q=2,c={columns},r={rows},m={more}" if i == 0 else f"m={more}"
+        out.append(f"\x1b_G{keys};{chunk}\x1b\\")
+    return "".join(out)
+
+
+KITTY_DELETE_ALL = "\x1b_Ga=d,q=2\x1b\\"
+
+
 def _gray(v: int) -> int:
     """0..255 brightness to a code on the 24-step grayscale ramp (232 = darkest, 255 = brightest)."""
     return 232 + round(v / 255 * 23)
@@ -56,18 +109,13 @@ def render_image(path: str | Path, width: int, max_rows: int | None = None, colo
     """The image as lines of character cells, at most ``width`` wide and ``max_rows`` tall (no margin added).
 
     Each cell covers one pixel column and two pixel rows, which keeps the picture's shape because a terminal
-    cell is about twice as tall as it is wide. If the picture is too tall for ``max_rows`` it is drawn
-    narrower, down to ``MIN_IMAGE_WIDTH`` cells; only below that is it squashed vertically (never cut).
+    cell is about twice as tall as it is wide. The size follows ``fit_cells``.
     For the audience only, the small copy's contrast is stretched (``ImageOps.autocontrast``): the dataset's
     spectrograms are mid-grey with faint bright bursts. The model never sees this copy.
     """
     with Image.open(path) as im:
         gray = im.convert("L")
-    aspect = gray.height / gray.width
-    rows = max(1, round(width * aspect / 2))
-    if max_rows and rows > max_rows:
-        width = max(min(width, MIN_IMAGE_WIDTH), round(max_rows * 2 / aspect))
-        rows = max(1, min(max_rows, round(width * aspect / 2)))
+    width, rows = fit_cells(gray.height / gray.width, width, max_rows)
     small = ImageOps.autocontrast(gray.resize((width, rows * 2), Image.Resampling.LANCZOS), cutoff=1)
     px = small.load()
     lines = []
@@ -85,6 +133,34 @@ def render_image(path: str | Path, width: int, max_rows: int | None = None, colo
             mean = [(px[c, 2 * r] + px[c, 2 * r + 1]) / 2 for c in range(width)]
             lines.append("".join(ASCII_RAMP[min(len(ASCII_RAMP) - 1, int(v / 256 * len(ASCII_RAMP)))] for v in mean))
     return lines
+
+
+def visible_width(line: str) -> int:
+    """Character cells a rendered line takes on screen (escape codes take none)."""
+    return len(re.sub(r"\x1b\[[0-9;]*m", "", line))
+
+
+def preview_caption(path: str | Path, preview: list[str], model_size: int) -> list[str]:
+    """Honest two-line label for the terminal picture: its real size, and what the model actually receives."""
+    with Image.open(path) as im:
+        w, h = im.size
+    cols = visible_width(preview[0]) if preview else 0
+    return [f"Terminal preview: about {cols} x {2 * len(preview)} pixels, contrast stretched.",
+            f"The model sees the {w} x {h} original, resized to {model_size} x {model_size} grayscale."]
+
+
+def open_original(path: str | Path) -> str | None:
+    """Open the original PNG in the system image viewer; returns an error message instead of raising."""
+    try:
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", str(path)])
+        elif sys.platform == "win32":
+            os.startfile(str(path))  # type: ignore[attr-defined]
+        else:
+            subprocess.Popen(["xdg-open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception as e:  # a missing viewer must not stop the demo
+        return f"could not open the original image ({e})"
+    return None
 
 
 class _Style:
@@ -127,13 +203,21 @@ def run_demo_view(
     checkpoint: str | Path,
     images: list[Path],
     step: bool = False,
+    open_images: bool = False,
+    blocks: bool = False,
+    opener: Callable[[Path], str | None] = open_original,
     echo: Callable[[str], None] = print,
     wait: Callable[[str], object] = input,
     color: bool | None = None,
     columns: int | None = None,
     lines: int | None = None,
 ) -> list[dict]:
-    """Classify ``images`` one screen at a time. With ``step``, wait for Enter before each picture and each answer."""
+    """Classify ``images`` one screen at a time. With ``step``, wait for Enter before each picture and each answer.
+
+    With ``open_images``, each original PNG is also opened in the system image viewer when its screen comes up.
+    In Ghostty, kitty, iTerm2 or WezTerm the original PNG is drawn inline at full quality (``graphics_protocol``);
+    ``blocks`` forces the half-block picture instead, in case the inline image misbehaves.
+    """
     from .infer import predict_loaded
     from .train import load_checkpoint
 
@@ -141,11 +225,12 @@ def run_demo_view(
     s = _Style(color)
     size = shutil.get_terminal_size((100, 40))
     width = image_width(columns or size.columns)
-    max_rows = max(8, (lines or size.lines) - 16)  # leave room for the text around the picture
+    max_rows = max(8, (lines or size.lines) - 18)  # leave room for the text around the picture
+    protocol = None if blocks or not color else graphics_protocol()
 
     def clear() -> None:
         if color:
-            echo(CLEAR)
+            echo((KITTY_DELETE_ALL if protocol == "kitty" else "") + CLEAR)
 
     def pause(what: str) -> None:
         if step:
@@ -168,7 +253,22 @@ def run_demo_view(
         name = Path(image).name
         truth, snr = truth_from_name(name)
         echo(f"\n{MARGIN}{s(f'Image {i} of {len(images)}', BOLD)}   {s(shown_model, DIM)}\n")
-        echo("\n".join(MARGIN + row for row in render_image(image, width, max_rows, color)))
+        model_size = int(ckpt["config"]["data"]["size"])
+        if protocol:
+            with Image.open(image) as im:
+                w, h = im.size
+            cols, rows = fit_cells(h / w, width, max_rows)
+            echo(MARGIN + inline_image(image, cols, rows, protocol))
+            caption = [f"The original {w} x {h} PNG, unchanged.",
+                       f"The model sees it resized to {model_size} x {model_size} grayscale."]
+        else:
+            preview = render_image(image, width, max_rows, color)
+            echo("\n".join(MARGIN + row for row in preview))
+            caption = preview_caption(image, preview, model_size)
+        for line in caption:
+            echo(f"{MARGIN}{s(line, DIM)}")
+        if open_images and (problem := opener(Path(image))):
+            echo(f"{MARGIN}{s(problem, DIM)}")
         echo(f"\n{MARGIN}{name}")
         echo(f"{MARGIN}File name says: {SHOWN_NAME[truth]}, SNR {snr:+d} dB" if truth
              else f"{MARGIN}File name says: nothing (not a dataset file name)")
