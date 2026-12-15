@@ -873,3 +873,29 @@ point to the full test results for the real answer. Picking demo images after th
 changes no model and no reported number.
 
 *Status: draft · Evidence: VERIFIED (demo run 2026-12-12; scores equal the saved test predictions)*
+
+### Q: How does the demo draw the spectrogram inside the terminal, and is that what the model sees?
+
+**Short answer:** It draws a small grey copy of the image out of coloured text characters. It is for
+the audience only; the model still gets the original image.
+
+**Explanation:** `python -m drone_rf.cli demo --show` prints each image before the model's answer. A
+terminal can only print characters, but each character can have a text colour and a background colour.
+The character `▀` (upper half block) fills the top half of its cell with the text colour and leaves the
+bottom half in the background colour, so one character shows two pixels, one above the other. The
+image is shrunk to about 50–80 characters wide and each pixel gets one of the 24 shades of grey the
+terminal's 256-colour palette offers. The contrast of that small copy is stretched so the faint drone
+bursts are visible from the back of the room. None of this reaches the network: the model reads the
+original PNG at its own input size, exactly as in the plain demo and the test evaluation. `--step`
+makes the program wait for Enter, so the presenter can show the picture, ask the audience, and then
+reveal the answer.
+
+**In our project:** `src/drone_rf/demo_view.py`; how to run it in
+`docs/presentation/LIVE_DEMO.md`. Without `--show` the demo prints exactly what it did before.
+
+**Follow-up you might get:** *Why does the −30 dB image look like pure noise?* Because at −30 dB the
+drone signal is far weaker than the noise; the stretched contrast mostly shows noise. That is the
+point of that image: the model's answer is right where a person cannot see the drone. It is still one
+image; the test table is the evidence.
+
+*Status: draft · Evidence: VERIFIED (view run on the three release images on the development server, 2026-12-15; same answers and scores as the plain demo)*
