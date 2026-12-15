@@ -135,3 +135,123 @@ def test_demo_runs_on_a_synthetic_checkpoint(tmp_path, fixture_dir):
     assert len(results) == 2 and "2 image(s)" in lines[-1]
     assert main(["demo", "--checkpoint", str(ckpt), "--images", str(images[0])]) == 0
     assert main(["demo", "--checkpoint", str(tmp_path / "missing.pt")]) == 2
+
+
+def _synthetic_checkpoint(tmp_path):
+    """SYNTHETIC: an untrained scratch CNN saved like a real checkpoint; proves the code runs, nothing else."""
+    import torch
+
+    from drone_rf.models import build_model
+
+    ckpt = tmp_path / "fake.pt"
+    torch.save({"config": {"model": {"name": "scratch_cnn"}, "data": {"size": 48}},
+                "model_state": build_model({"name": "scratch_cnn"}).state_dict(), "git_commit": "synthetic",
+                "split_hash": "none"}, ckpt)
+    return ckpt
+
+
+def test_render_image_has_the_requested_rows_and_columns(tmp_path):
+    from PIL import Image
+
+    from drone_rf.demo_view import UPPER_HALF, render_image
+
+    img = tmp_path / "wide.png"
+    Image.linear_gradient("L").resize((200, 100)).save(img)  # 2:1 picture
+    rows = render_image(img, 60, color=True)
+    assert len(rows) == 15  # 60 columns * (100 / 200) / 2 pixel rows per cell
+    assert all(r.count(UPPER_HALF) == 60 and r.endswith("\x1b[0m") for r in rows)
+    assert "\x1b[38;5;232m" in rows[0] and "\x1b[48;5;255m" in rows[-1]  # dark top, bright bottom, grayscale ramp
+    short = render_image(img, 60, max_rows=8, color=True)
+    assert len(short) == 8 and short[0].count(UPPER_HALF) == 40  # narrower to fit, then squashed; never cut
+    square = tmp_path / "square.png"
+    Image.linear_gradient("L").resize((64, 64)).save(square)
+    assert [r.count(UPPER_HALF) for r in render_image(square, 80, max_rows=24)] == [48] * 24  # shape kept
+    plain = render_image(img, 40, color=False)
+    assert len(plain) == 10 and all(len(r) == 40 and r.isascii() for r in plain)
+    assert set(plain[0]) == {" "} and set(plain[-1]) == {"@"}
+
+
+def test_default_demo_output_has_no_escape_codes(tmp_path, fixture_dir, capsys):
+    ckpt = _synthetic_checkpoint(tmp_path)
+    image = sorted((fixture_dir / "images").glob("*.png"))[0]
+    assert main(["demo", "--checkpoint", str(ckpt), "--images", str(image)]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("== scratch CNN: classifying 1 spectrogram(s)\n\n")
+    assert "\x1b" not in out and out.isascii()
+
+
+def test_demo_view_steps_and_falls_back_to_plain_text(tmp_path, fixture_dir, capsys):
+    """SYNTHETIC checkpoint: checks the screen layout and the Enter pauses, not any result."""
+    from drone_rf.demo_view import run_demo_view
+
+    ckpt = _synthetic_checkpoint(tmp_path)
+    images = sorted((fixture_dir / "images").glob("*.png"))[:2]
+    out, waits = [], []
+    results = run_demo_view(ckpt, images, step=True, echo=out.append, wait=waits.append, color=True, columns=70, lines=40)
+    text = "\n".join(out)
+    assert len(results) == 2 and len(waits) == 5  # before each image, before each answer, before the summary
+    assert text.startswith("\x1b[2J\x1b[H") and "▀" in text and "Image 2 of 2" in text and "Summary" in text
+    plain: list[str] = []
+    run_demo_view(ckpt, images, echo=plain.append, wait=waits.append, color=False, columns=70, lines=40)
+    assert len(waits) == 5  # no pauses without step
+    assert "Terminal preview: about 44 x 44 pixels" in "\n".join(plain)  # 40 lines leave 22 rows; square fixture
+    assert "the 48 x 48 original, resized to 48 x 48 grayscale" in "\n".join(plain)
+    opened: list[Path] = []
+    run_demo_view(ckpt, images, open_images=True, opener=lambda p: opened.append(p), echo=plain.append, color=False)
+    assert opened == images
+    failed: list[str] = []
+    run_demo_view(ckpt, images[:1], open_images=True, opener=lambda p: "could not open it", echo=failed.append, color=False)
+    assert any("could not open it" in line for line in failed)  # a missing viewer does not stop the demo
+    assert "\x1b" not in "\n".join(plain) and "Drone score:" in "\n".join(plain)
+    assert main(["demo", "--show", "--checkpoint", str(ckpt), "--images", str(images[0])]) == 0
+    assert "\x1b" not in capsys.readouterr().out  # pytest's captured stdout is not a terminal
+
+
+def test_inline_image_escapes_carry_the_original_png(tmp_path):
+    import base64
+    import re
+
+    from PIL import Image
+
+    from drone_rf.demo_view import fit_cells, graphics_protocol, inline_image
+
+    assert graphics_protocol({"TERM_PROGRAM": "ghostty", "TERM": "xterm-ghostty"}) == "kitty"
+    assert graphics_protocol({"TERM": "xterm-kitty"}) == "kitty"
+    assert graphics_protocol({"TERM_PROGRAM": "iTerm.app"}) == "iterm"
+    assert graphics_protocol({"TERM_PROGRAM": "WezTerm"}) == "iterm"
+    assert graphics_protocol({"TERM_PROGRAM": "Apple_Terminal", "TERM": "xterm-256color"}) is None
+    assert graphics_protocol({"TERM_PROGRAM": "ghostty", "TMUX": "/tmp/x"}) is None  # tmux swallows the escape
+    assert fit_cells(1.0, 80, 24) == (48, 24) and fit_cells(1.0, 60, None) == (60, 30)
+
+    png = tmp_path / "noise.png"
+    Image.effect_noise((200, 200), 64).save(png)  # incompressible, so the kitty data needs several chunks
+    data = png.read_bytes()
+    kitty = inline_image(png, 48, 24, "kitty")
+    parts = re.findall(r"\x1b_G([^;]*);([^\x1b]*)\x1b\\", kitty)
+    assert len(parts) > 1 and parts[0][0] == "f=100,a=T,q=2,c=48,r=24,m=1" and parts[-1][0] == "m=0"
+    assert all(len(chunk) <= 4096 for _, chunk in parts)
+    assert base64.b64decode("".join(chunk for _, chunk in parts)) == data
+    iterm = inline_image(png, 48, 24, "iterm")
+    assert iterm.startswith(f"\x1b]1337;File=inline=1;size={len(data)};width=48;height=24;") and iterm.endswith("\x07")
+    assert base64.b64decode(iterm.split(":", 1)[1][:-1]) == data
+
+
+def test_demo_view_uses_inline_images_only_when_allowed(tmp_path, fixture_dir, monkeypatch):
+    """SYNTHETIC checkpoint: checks which picture path is taken, not any result."""
+    from drone_rf.demo_view import run_demo_view
+
+    ckpt = _synthetic_checkpoint(tmp_path)
+    images = sorted((fixture_dir / "images").glob("*.png"))[:1]
+    monkeypatch.setenv("TERM_PROGRAM", "ghostty")
+    monkeypatch.delenv("TMUX", raising=False)
+    monkeypatch.delenv("STY", raising=False)
+    out: list[str] = []
+    run_demo_view(ckpt, images, echo=out.append, color=True, columns=70, lines=40)
+    text = "\n".join(out)
+    assert "\x1b_Gf=100" in text and "\u2580" not in text and "The original 48 x 48 PNG, unchanged." in text
+    out.clear()
+    run_demo_view(ckpt, images, blocks=True, echo=out.append, color=True, columns=70, lines=40)
+    assert "\x1b_G" not in "\n".join(out[1:]) and "\u2580" in "\n".join(out)  # --blocks forces half blocks
+    out.clear()
+    run_demo_view(ckpt, images, echo=out.append, color=False, columns=70, lines=40)
+    assert "\x1b" not in "\n".join(out)  # no colour means no image escapes either

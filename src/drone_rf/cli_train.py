@@ -139,7 +139,16 @@ def cmd_demo(args: argparse.Namespace) -> int:
     if not images:
         print(f"no .png images in {', '.join(args.images)}")
         return 2
-    run_demo(args.checkpoint, images)
+    if args.show or args.step or args.open or args.blocks:
+        from .demo_view import run_demo_view
+
+        try:
+            run_demo_view(args.checkpoint, images, step=args.step, open_images=args.open, blocks=args.blocks)
+        except (KeyboardInterrupt, EOFError):
+            print()
+            return 130
+    else:
+        run_demo(args.checkpoint, images)
     return 0
 
 
@@ -269,6 +278,10 @@ def register(sub: argparse._SubParsersAction) -> None:
     s = sub.add_parser("demo", help="live demo: classify prepared spectrogram PNGs with readable output")
     s.add_argument("--checkpoint", default=DEFAULT_CHECKPOINT, help="default: the downloaded pretrained ResNet18 (C1b)")
     s.add_argument("--images", nargs="+", default=[DEMO_DIR], help="PNG files and/or folders of PNGs")
+    s.add_argument("--show", action="store_true", help="presentation view: draw each spectrogram in the terminal, in colour")
+    s.add_argument("--step", action="store_true", help="with the view: wait for Enter before each image and each answer")
+    s.add_argument("--open", action="store_true", help="with the view: also open each original PNG in an image viewer")
+    s.add_argument("--blocks", action="store_true", help="with the view: always draw half blocks, never an inline image")
     s.set_defaults(func=cmd_demo)
 
     s = sub.add_parser("model-summary", help="print layer shapes and parameter counts")

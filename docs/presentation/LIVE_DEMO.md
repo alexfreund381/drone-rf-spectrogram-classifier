@@ -76,6 +76,53 @@ The whole command took 11 s there, most of it starting Python and PyTorch. The s
 51–117 ms each when run inside the results notebook on the same server (section 13), so most of the
 per-image time above is a cold start. Your laptop's time is UNKNOWN until you rehearse; write it down.
 
+### Presentation view (recommended for the talk)
+
+```
+python -m drone_rf.cli demo --show --step
+```
+
+The same model, images and answers, shown one screen per image: the spectrogram is drawn in the
+terminal in grey, then the file name and its true class, then (after Enter) the model's answer in
+green (`correct`) or red (`WRONG`) and a yellow drone-score bar. With `--step` the program waits for
+Enter before each image, before each answer and before the summary, so you can talk over the picture
+first. Leave out `--step` to run straight through. Press Ctrl+C to stop at any time.
+
+**Which picture you get depends on the terminal.** The model never sees any of these pictures: it reads
+the 640 × 640 PNG and resizes it to 224 × 224 grayscale. Under each picture the view says which one is
+shown:
+
+| Terminal | Picture | Caption under it |
+|---|---|---|
+| Ghostty, kitty (kitty graphics protocol); iTerm2, WezTerm (iTerm2 inline images) | The original PNG, drawn at full quality inside the terminal | "The original 640 x 640 PNG, unchanged. The model sees it resized to 224 x 224 grayscale." |
+| macOS Terminal.app, Windows Terminal, anything inside tmux | A small grey preview made of `▀` characters, contrast stretched | "Terminal preview: about 50 x 50 pixels, contrast stretched. The model sees the 640 x 640 original, resized to 224 x 224 grayscale." (the preview size depends on the window) |
+
+Extra options:
+- `--open` also opens each original PNG in the system image viewer (Preview on macOS) when its screen
+  comes up, so you can put the real spectrogram next to the terminal. Each image opens a new
+  window or tab. Close them after the demo.
+- `--blocks` forces the `▀` preview even in Ghostty, kitty, iTerm2 or WezTerm. Use it if the inline
+  image does not show or is drawn in the wrong place.
+
+**Rehearse in the exact terminal you will present from** (Ghostty, iTerm2 or Terminal.app). The
+inline-image path was only tested here by checking the escape codes it prints, not in a real Ghostty
+or iTerm2 window. If the picture is missing or garbled, rerun with `--blocks`.
+
+Tested on the development server on 2026-12-15 (CPU) on the three release images: 3 of 3 correct,
+same scores as the plain output above. Not yet tried in macOS Terminal.app, Ghostty or iTerm2; rehearse it once in yours.
+
+Rehearsal notes for the view:
+- Make the terminal window at least about 80 columns wide and 40 rows tall *after* zooming the font;
+  the picture fits itself to the window when each image is shown. If the window is small the picture
+  gets smaller, not cut off.
+- Terminal.app: Settings → Profiles → choose a **dark** profile (e.g. "Pro") for this view; the grey
+  picture and the coloured verdict read better on a dark background. Use dark text on light for slides
+  and the plain demo if you prefer.
+- The picture's contrast is stretched for the audience; the model gets the original image. The −30 dB
+  image looks like pure noise on purpose: say "you cannot see the drone here; let's ask the model".
+- If colours look wrong or you see codes like `[38;5;...`, run the plain `demo` instead (or set
+  `NO_COLOR=1`, which keeps the view's layout without colour).
+
 **Optional second act (the hard case):** run the scratch CNN on the same images.
 
 ```
@@ -128,6 +175,9 @@ model something it has already seen.
 
 - [ ] Setup done, `download-models` printed `sha256 ok` five times.
 - [ ] `python -m drone_rf.cli demo` printed three `correct` lines; time it.
+- [ ] `python -m drone_rf.cli demo --show --step` in the exact terminal, window and font size you will
+  present with: the picture fits, the verdict is green, Enter advances. If the picture misbehaves, add
+  `--blocks`.
 - [ ] Turn Wi-Fi **off** and run the demo again. It should work offline: `demo` downloads nothing,
   and the ResNet18 is rebuilt from the checkpoint file, not from the internet (`load_checkpoint`).
 - [ ] Terminal font large enough to read from the back (zoom to about 20 pt), dark text on light
