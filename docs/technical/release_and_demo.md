@@ -63,7 +63,16 @@ unchanged byte for byte (`demo.py` was not touched). `demo_view.py` clears the s
 image: a title line, the spectrogram, the file name and the truth from the file name, then the model's
 answer (green `correct`, red `WRONG`) and a coloured drone-score bar, with blank lines between sections.
 `--step` waits for Enter before each image, before each answer and before the summary, so the presenter
-can talk over the picture before the reveal.
+can talk over the picture before the reveal. With `--step` each image and the summary start on a cleared
+screen; without it everything is printed in one run and the terminal scrolls.
+
+**Fit to the window height (2026-12-15).** One image screen is `TEXT_LINES` = 16 lines of text (blank and
+title lines, the two caption lines, file name and truth, the "ask the model" prompt, the four answer
+lines, blank lines and the next prompt) plus the picture, plus one line with `--open`. The picture may be
+at most `shutil.get_terminal_size().lines - TEXT_LINES` rows tall, so with `--step` a screen never scrolls
+and the presenter stays at the top. The clear escape is printed in front of the first line instead of
+on its own line, so it adds no blank line. A test counts the rows of every screen for half blocks,
+kitty and iTerm2 at 24, 30 and 50 rows. The size is read once, when the view starts.
 
 The picture uses the Unicode upper half block `▀`: its foreground colour is one pixel and its background
 colour the pixel below, so one character cell shows two pixel rows and a square image stays square
@@ -84,14 +93,23 @@ grayscale."; the numbers are read from the file, the window and the checkpoint's
 
 **Inline images (added 2026-12-15).** In terminals that can draw real images the view sends the original
 PNG file unchanged instead of the `▀` preview, sized to the same cell box (`fit_cells`).
-`graphics_protocol` picks the escape from the environment: the kitty graphics protocol (PNG, `f=100`,
-base64 in 4096-byte chunks) when `TERM_PROGRAM` is `ghostty` or `TERM` contains `kitty`/`ghostty`;
-the iTerm2 inline-image escape (`ESC ] 1337 ; File=…`) when `TERM_PROGRAM` is `iTerm.app` or `WezTerm`;
-none inside tmux or screen, which do not pass the escapes on. Before clearing the screen in kitty mode
+`graphics_protocol` picks the escape from the environment (names compared without regard to case):
+the kitty graphics protocol (PNG, `f=100`, base64 in 4096-byte chunks) when `TERM_PROGRAM` is `ghostty`
+or `rex`, or `TERM` contains `kitty`, `ghostty` or `rex`; the iTerm2 inline-image escape
+(`ESC ] 1337 ; File=…`) when `TERM_PROGRAM` is `iTerm.app` or `WezTerm`; none inside tmux or screen,
+which do not pass the escapes on. Rex was added on 2026-12-15: on the presenter's Mac it reports
+`TERM_PROGRAM=rex` with `TERM=xterm-256color`, so it got the half-block picture before. `--graphics
+{auto,kitty,iterm,blocks}` overrides the guess (`auto` is the default; `--blocks` is the same as
+`--graphics blocks`), so no environment variable has to be set by hand. When an inline image is used
+the half-block picture is never printed. An inline picture keeps the PNG's shape: it gets narrower to fit
+the height, and is not squashed like the half-block preview can be. After a kitty image the terminal leaves the
+cursor on the picture's last row, so the caption follows on the next line with no blank line; on Rex the
+server screen showed exactly the requested rows reserved. Before clearing the screen in kitty mode
 the view deletes the previous image (`a=d`). The caption then reads "The original 640 x 640 PNG,
 unchanged. The model sees it resized to 224 x 224 grayscale." `--blocks` forces the `▀` preview.
-Tested only by checking the bytes sent (tests decode the base64 back to the PNG), not in a real Ghostty
-or iTerm2 window.
+Tested by checking the bytes sent (tests decode the base64 back to the PNG) and, for Rex, by reading the
+server's text screen during a real `--step` run; nobody has yet looked at the picture in a real Ghostty,
+Rex or iTerm2 window from this code.
 
 **`--open`** also opens each original PNG in the system image viewer when its screen comes up (`open`
 on macOS, `os.startfile` on Windows, `xdg-open` on Linux). If no viewer can be started, the view prints
@@ -106,7 +124,8 @@ python -m drone_rf.cli demo --checkpoint runs/models-v1/c1_scratch_cnn_all_snr.p
 python -m drone_rf.cli demo --images <png file or folder>
 python -m drone_rf.cli demo --show --step     # presentation view, Enter to advance
 python -m drone_rf.cli demo --show --step --open     # also open each original PNG in the image viewer
-python -m drone_rf.cli demo --show --blocks   # never inline images, always the half-block preview
+python -m drone_rf.cli demo --show --step --graphics kitty   # force the kitty image (Ghostty, kitty, Rex)
+python -m drone_rf.cli demo --show --graphics blocks   # never inline images (same as --blocks)
 ```
 
 Run on the development server on 2026-12-12 in a fresh folder: five `downloaded … sha256 ok` lines,
@@ -126,6 +145,8 @@ LIVE_DEMO.md).
 | Presentation view is opt-in (`--show`) | Replace the default output | The plain output is what LIVE_DEMO.md and the rehearsals recorded; keeping it identical means nothing already tested changes on the day |
 | Half blocks in 256-colour grey | 24-bit colour; an image viewer window; a new library (e.g. `rich`) | Terminal.app shows 256 colours but not 24-bit; a separate window means switching apps in front of the class; Pillow is already a dependency, so no new install |
 | Inline original PNG where the terminal supports it, with `--blocks` as an escape hatch | Half blocks everywhere | The audience asked to see the real image; in Ghostty/iTerm2 the original is the honest picture. Terminal.app has no image protocol, so half blocks stay the fallback |
+| `--graphics` flag in addition to detection | Ask the presenter to set `TERM_PROGRAM` | Detection is a guess from environment variables (Rex was missed at first); a flag is easier to type on the day and shows up in `--help` |
+| Size each screen to the window height | Fixed picture size; let the terminal scroll | A scroll moves the view away from the title and picture while the presenter talks |
 | Contrast stretched in the terminal copy only | Show the raw greys | The raw images are mid-grey and the drone bursts barely show at 50 cells wide; the model input is unchanged, so no result depends on this |
 
 ## Failure modes and how they are handled
